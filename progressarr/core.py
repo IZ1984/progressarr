@@ -156,8 +156,12 @@ class ArrClient:
 class Tracker:
     """Keeps the list of imports that are moving, waiting and finished."""
 
-    def __init__(self, clients, config_dir=None, log_every=60, clock=time.time):
+    def __init__(self, clients, config_dir=None, log_every=60, clock=time.time, notify=None):
         self.clients = list(clients)
+        self.notify = notify  # called with (title, message) when something finishes or fails
+        self._drives = {}  # app name -> (when read, list of drives)
+        self._bins = {}  # app name -> (when read, recycle bin folder)
+        self._told = {}  # app name -> blocked downloads already seen
         self.clock = clock
         self.log_every = log_every
         self.log = logging.getLogger("progressarr")
@@ -209,6 +213,8 @@ class Tracker:
                 # What was being followed belonged to the old address. Drop it quietly:
                 # it did not finish, and it did not fail.
                 self._waiting.pop(name, None)
+                for store in (self._drives, self._bins, self._told):
+                    store.pop(name, None)
                 for key in [k for k in self._items if k.startswith(name + ":")]:
                     del self._items[key]
                 for key in [k for k in self._cache if k[0] == name]:
@@ -226,6 +232,7 @@ class Tracker:
                     continue  # Settings were saved a moment ago and this one is on its way out
                 app = self._apps.get(client.name) or {"ok": None, "error": ""}
             try:
+                self._read_drives(client)
                 self._poll_app(client)
                 problem = ""
             except ArrError as error:
@@ -317,8 +324,10 @@ class Tracker:
                         for message in block.get("messages") or []:
                             if message not in reasons:
                                 reasons.append(message)
+                fix = self._space_fix(client, first, reasons, sum(int(r.get("size") or 0) for r in records[:1]))
                 waiting.append(
                     {
+                        "fix": fix,
                         "key": prefix + "q:" + download,
                         "app": client.name,
                         "kind": client.kind,
@@ -338,6 +347,149 @@ class Tracker:
                 self._finish(key, None, now)
         with self._lock:
             self._waiting[client.name] = waiting
+        self._tell_blocked(client, waiting)
+
+    # ----------------------------------------------------------------- drives
+
+    def _read_drives(self, client, every=60):
+        """Free space on the drives the app keeps films or shows on, and its download folder."""
+        now = self.clock()
+        if client.name in self._drives and now - self._drives[client.name][0] < every:
+            return
+        try:
+            roots = client.get("/api/v3/rootfolder") or []
+            disks = client.get("/api/v3/diskspace") or []
+        except ArrError:
+            return  # older app, or it is down: the rest of the poll reports that
+        found = []
+        wanted = [r.get("path") or "" for r in roots]
+        wanted += [d.get("path") for d in disks if (d.get("path") or "").rstrip("/\\").lower().endswith("downloads")]
+        for path in wanted:
+            clean = path.rstrip("/\\")
+            best = None
+            for disk in disks:
+                mount = (disk.get("path") or "").rstrip("/\\")
+                if clean == mount or clean.startswith(mount + "/") or clean.startswith(mount + "\\"):
+                    if best is None or len(mount) > len((best.get("path") or "").rstrip("/\\")):
+                        best = disk
+            if best and best.get("totalSpace"):
+                found.append({"path": clean, "name": re.split(r"[\\/]", clean)[-1] or clean,
+                              "free": int(best.get("freeSpace") or 0), "total": int(best["totalSpace"])})
+        with self._lock:
+            self._drives[client.name] = (now, found)
+
+    def _all_drives(self):
+        """One entry per real drive, also when both apps (or two folders) use it. Caller holds the lock."""
+        drives = []
+        for _, found in self._drives.values():
+            for entry in found:
+                for drive in drives:
+                    if drive["total"] == entry["total"] and abs(drive["free"] - entry["free"]) < 5e8:
+                        if entry["name"] not in drive["names"]:
+                            drive["names"].append(entry["name"])
+                        break
+                else:
+                    drives.append({"names": [entry["name"]], "free": entry["free"], "total": entry["total"]})
+        return sorted(drives, key=lambda d: d["free"])
+
+    def _space_fix(self, client, record, reasons, size):
+        """For "not enough free space": which drive, and how much to clear."""
+        if not any("free space" in reason.lower() for reason in reasons):
+            return ""
+        kind, ident = ("movie", record.get("movieId")) if client.kind == "radarr" else ("series", record.get("seriesId"))
+        folder = (self._cached(client, kind, ident) or {}).get("path") or ""
+        best = None
+        for drive in self._drives.get(client.name, (0, []))[1]:
+            if folder.startswith(drive["path"] + "/") or folder.startswith(drive["path"] + "\\"):
+                if best is None or len(drive["path"]) > len(best["path"]):
+                    best = drive
+        if not best:
+            return ""
+        short = size + 100_000_000 - best["free"]  # the apps keep 100 MB spare by default
+        text = "Drive %s has %s free and this needs %s." % (best["name"], _size(best["free"]) if best["free"] else "nothing", _size(size))
+        if short > 0:
+            return text + " Clear at least %s on it." % _size(short)
+        return text + " There is room now: try the import again."
+
+    def _tell_blocked(self, client, waiting):
+        blocked = {w["key"]: w for w in waiting if w["blocked"]}
+        before = self._told.get(client.name)
+        self._told[client.name] = set(blocked)
+        if before is None:
+            return  # just started: do not repeat what was already stuck
+        for key, entry in blocked.items():
+            if key not in before:
+                self._send("%s: import is stuck" % client.name,
+                           "%s\n%s" % (entry["title"], entry["fix"] or "; ".join(entry["reasons"])))
+
+    def _send(self, title, message):
+        if self.notify:
+            try:
+                self.notify(title, message)
+            except Exception:
+                self.log.exception("could not send a phone message")
+
+    # ------------------------------------------------------------ before moving
+
+    def _old_files(self, client, target):
+        """The file or files this import is going to replace, as the app knows them now."""
+        found = []
+        try:
+            if client.kind == "radarr":
+                movie = client.get("/api/v3/movie/%s" % target.get("movieId")) if target.get("movieId") else {}
+                if movie.get("movieFile"):
+                    found.append((movie["movieFile"], movie.get("path") or ""))
+            else:
+                for ident in (target.get("episodeIds") or [])[:30]:
+                    episode = client.get("/api/v3/episode/%s" % ident)
+                    if episode.get("episodeFileId"):
+                        entry = client.get("/api/v3/episodefile/%s" % episode["episodeFileId"])
+                        series = self._cached(client, "series", target.get("seriesId"))
+                        found.append((entry, series.get("path") or ""))
+        except (ArrError, AttributeError):
+            return []
+        return [{"path": f["path"], "size": int(f.get("size") or 0), "root": root}
+                for f, root in found if f.get("path")]
+
+    def _recycle_bin(self, client):
+        now = self.clock()
+        if client.name not in self._bins or now - self._bins[client.name][0] > 600:
+            try:
+                folder = client.get("/api/v3/config/mediamanagement").get("recycleBin") or ""
+            except (ArrError, AttributeError):
+                folder = ""
+            self._bins[client.name] = (now, folder.rstrip("/\\"))
+        return self._bins[client.name][1]
+
+    def _stage(self, client, item, library):
+        """Plain words for what is happening while nothing has arrived yet."""
+        old = item["_old"] or []
+        present = {f["path"] for f in library}
+        here = [f for f in old if f["path"] in present]
+        if not old:
+            return "Waiting for %s to start writing the file. It may still be checking it." % client.name
+        if not here:
+            return "The old file is out of the way. Waiting for the new one to appear."
+        first = here[0]
+        bin_folder = self._recycle_bin(client)
+        if not bin_folder:
+            return "Removing the old file (%s) first." % _size(first["size"])
+        tools = _paths(first["path"])
+        # The bin keeps the movie or series folder name, then the same layout under it.
+        inside = first["path"][len(tools.dirname(first["root"].rstrip("/\\"))):].lstrip("/\\")
+        wanted = tools.join(bin_folder, inside) if inside else ""
+        copied = 0
+        if wanted:
+            try:
+                _, files = client.list_dir(tools.dirname(wanted))
+            except ArrError:
+                files = []
+            stem = tools.splitext(tools.basename(wanted))[0]
+            copied = max([f["size"] for f in files if f["name"].startswith(stem) and is_video(f["name"])] or [0])
+        if copied and first["size"]:
+            return "Moving the old file to the recycle bin first: %s of %s (%d%%)." % (
+                _size(copied), _size(first["size"]), min(100, copied * 100 // first["size"]))
+        return "Moving the old file (%s) to the recycle bin first. This can take a few minutes." % _size(first["size"])
 
     # ------------------------------------------------------------- one import
 
@@ -347,7 +499,7 @@ class Tracker:
             item = {
                 "key": key, "app": client.name, "kind": client.kind, "title": "", "release": "",
                 "state": "starting", "percent": None, "done": 0, "total": 0, "speed": None, "eta": None,
-                "started": now, "updated": now, "changed": now, "file": "", "messages": [],
+                "started": now, "updated": now, "changed": now, "file": "", "messages": [], "stage": "", "_old": None,
                 "_src_max": 0, "_src_last": None, "_sizes": None, "_growing": None, "_done_paths": set(),
                 "_samples": deque(maxlen=64), "_logged": 0, "_announced": False,
             }
@@ -481,6 +633,8 @@ class Tracker:
     def _measure(self, client, item, target, server_now, now, source_file=None, source_dir=None, fallback_total=0):
         try:
             folders, seasons = self._describe(client, item, target)
+            if item["_old"] is None:
+                item["_old"] = self._old_files(client, target)
             sources = self._source_files(client, source_file, source_dir)
             source_now = sum(f["size"] for f in sources)
             biggest = max([f["size"] for f in sources] or [0])
@@ -514,11 +668,12 @@ class Tracker:
             speed = (done - samples[0][1]) / span
             if speed > 0 and total:
                 eta = (total - done) / speed
+        stage = "" if done else self._stage(client, item, library)
         name = growing["name"] if growing else ""
         if name.endswith(PARTIAL):
             name = name[: -len(PARTIAL)]
         self._set(
-            item, done=done, total=total, speed=speed, eta=eta, updated=now, messages=[],
+            item, done=done, total=total, speed=speed, eta=eta, updated=now, messages=[], stage=stage,
             percent=round(done * 100.0 / total, 1) if total else None,
             state="moving" if growing or done else "starting", file=name or item["file"],
         )
@@ -558,6 +713,10 @@ class Tracker:
         else:
             self.log.warning("%s | STOPPED | %s | %s", item["app"], item["title"], record["note"])
         self._save_history()
+        if ok:
+            self._send("%s: import finished" % item["app"], "%s\n%s in %s" % (item["title"], _size(item["total"]), _span(seconds)))
+        else:
+            self._send("%s: import failed" % item["app"], "%s\n%s" % (item["title"], record["note"]))
 
     def clear_recent(self):
         """Empty the Finished list. It is Progressarr's own list: nothing is sent to the apps."""
@@ -584,6 +743,7 @@ class Tracker:
                 "queued": [i for i in active if i["state"] == "waiting"],
                 "waiting": waiting,
                 "recent": list(self._recent),
+                "drives": self._all_drives(),
             }
 
     def _load_history(self):

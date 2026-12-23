@@ -15,10 +15,12 @@ import os
 import threading
 from urllib.parse import urlsplit
 
+from . import notify
 from .core import ArrClient, ArrError
 
 KINDS = ("radarr", "sonarr")
 POLL_MIN, POLL_MAX, POLL_DEFAULT = 5, 300, 15
+LOW_MIN, LOW_MAX, LOW_DEFAULT = 1, 5000, 50  # GB free below which a drive shows red
 LOCKED = "Settings are locked (PROGRESSARR_LOCK_SETTINGS). They can be read here but not changed."
 
 log = logging.getLogger("progressarr")
@@ -72,11 +74,15 @@ def _clean_key(value):
     return key, ""
 
 
-def _poll(value, default=POLL_DEFAULT):
+def _number(value, default, lowest, highest):
     try:
-        return min(POLL_MAX, max(POLL_MIN, int(str(value).strip())))
+        return min(highest, max(lowest, int(str(value).strip())))
     except (TypeError, ValueError):
         return default
+
+
+def _poll(value, default=POLL_DEFAULT):
+    return _number(value, default, POLL_MIN, POLL_MAX)
 
 
 class Settings:
@@ -86,7 +92,11 @@ class Settings:
         self._path = os.path.join(config_dir, "settings.json") if config_dir else None
         self._info = dict(info or {})
         self.locked = str(env.get("PROGRESSARR_LOCK_SETTINGS", "")).strip().lower() in ("1", "true", "yes", "on")
-        self._base = {"poll_seconds": _poll(env.get("POLL_SECONDS"))}
+        url, problem = clean_url(env.get("NOTIFY_URL"))
+        if problem:
+            log.warning("NOTIFY_URL is not used: %s", problem)
+        self._base = {"poll_seconds": _poll(env.get("POLL_SECONDS")), "notify_url": url,
+                      "low_gb": _number(env.get("LOW_SPACE_GB"), LOW_DEFAULT, LOW_MIN, LOW_MAX)}
         for kind in KINDS:
             url, problem = clean_url(env.get(kind.upper() + "_URL"))
             if problem:
@@ -108,7 +118,9 @@ class Settings:
             return None
         if not isinstance(data, dict):
             return None
-        saved = {"poll_seconds": _poll(data.get("poll_seconds"), self._base["poll_seconds"])}
+        saved = {"poll_seconds": _poll(data.get("poll_seconds"), self._base["poll_seconds"]),
+                 "low_gb": _number(data.get("low_gb"), self._base["low_gb"], LOW_MIN, LOW_MAX),
+                 "notify_url": clean_url(data["notify_url"])[0] if "notify_url" in data else self._base["notify_url"]}
         for kind in KINDS:
             entry = data.get(kind) if isinstance(data.get(kind), dict) else {}
             url, _ = clean_url(entry.get("url"))
@@ -136,6 +148,16 @@ class Settings:
         with self._lock:
             return (self._saved or self._base)["poll_seconds"]
 
+    @property
+    def low_gb(self):
+        with self._lock:
+            return (self._saved or self._base)["low_gb"]
+
+    @property
+    def notify_url(self):
+        with self._lock:
+            return (self._saved or self._base)["notify_url"]
+
     def clients(self):
         """One read-only client for each app that has an address."""
         with self._lock:
@@ -156,6 +178,8 @@ class Settings:
                 "poll_seconds": (self._saved or self._base)["poll_seconds"],
                 "poll_min": POLL_MIN,
                 "poll_max": POLL_MAX,
+                "low_gb": (self._saved or self._base)["low_gb"],
+                "notify_url": (self._saved or self._base)["notify_url"],
                 "apps": apps,
                 "container": dict(self._info),
             }
@@ -170,7 +194,23 @@ class Settings:
             raise SettingsError({"": "Nothing to save."})
         errors = {}
         with self._lock:
-            new = {"poll_seconds": (self._saved or self._base)["poll_seconds"]}
+            current = self._saved or self._base
+            new = {key: current[key] for key in ("poll_seconds", "low_gb", "notify_url")}
+            if "low_gb" in payload:
+                try:
+                    low = int(str(payload["low_gb"]).strip())
+                except (TypeError, ValueError):
+                    low = None
+                if low is None or not LOW_MIN <= low <= LOW_MAX:
+                    errors["low_gb"] = "Use a whole number from %d to %d." % (LOW_MIN, LOW_MAX)
+                else:
+                    new["low_gb"] = low
+            if "notify_url" in payload:
+                url, problem = clean_url(payload["notify_url"])
+                if problem:
+                    errors["notify_url"] = problem
+                else:
+                    new["notify_url"] = url
             if "poll_seconds" in payload:
                 try:
                     seconds = int(str(payload["poll_seconds"]).strip())
@@ -239,6 +279,14 @@ class Settings:
             return False
 
     # ------------------------------------------------------------------ testing
+
+    def test_notify(self, payload):
+        """Send one test message to the address in the box."""
+        url, problem = clean_url(payload.get("notify_url") if isinstance(payload, dict) else "")
+        if problem or not url:
+            return {"ok": False, "message": problem or "Type the address first."}
+        ok, message = notify.send(url, "Progressarr test", "Phone messages are working.", timeout=8)
+        return {"ok": ok, "message": message}
 
     def test(self, payload):
         """Try an address (and key) before saving it. Returns {"ok": bool, "message": str}."""

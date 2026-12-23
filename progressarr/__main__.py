@@ -11,6 +11,7 @@ import threading
 
 from . import __version__
 from .core import Tracker
+from .notify import sender
 from .settings import Settings
 from .web import serve
 
@@ -50,7 +51,7 @@ def main():
     if not clients:
         log.info(HELP)
 
-    tracker = Tracker(clients, config_dir=config_dir)
+    tracker = Tracker(clients, config_dir=config_dir, notify=sender(settings))
     stop, wake = threading.Event(), threading.Event()
 
     def loop():

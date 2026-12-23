@@ -82,6 +82,18 @@ The page has no login. If you would rather it could not be changed from a
 browser, set `PROGRESSARR_LOCK_SETTINGS=true`: the page then only shows the
 settings.
 
+### What else it shows
+
+- **Drive space**: a bar for each drive Radarr and Sonarr keep files on, red when
+  it drops below the limit you set (50 GB to start with).
+- **What it is waiting for**: before a file starts arriving it says why, for
+  example that the old file is being moved to the recycle bin.
+- **Not enough free space**: which drive, and how much to clear.
+- **Phone messages** (off until you type an address): a plain-text POST when an
+  import finishes, fails or gets stuck. Made for [ntfy](https://ntfy.sh) topics.
+  The message holds the film or episode name, so it leaves your network if you use
+  a public server.
+
 ### Settings at start-up
 
 | Setting | Default | What it is |
@@ -90,6 +102,8 @@ settings.
 | `RADARR_API_KEY` | none | Radarr's API key |
 | `SONARR_URL` | none | Address of Sonarr as this container reaches it |
 | `SONARR_API_KEY` | none | Sonarr's API key |
+| `NOTIFY_URL` | none | Where phone messages are sent; empty means off |
+| `LOW_SPACE_GB` | `50` | A drive with less free than this shows red |
 | `PROGRESSARR_PORT` | `9797` | Port of the page |
 | `POLL_SECONDS` | `15` | How often it reads the apps (5 or more) |
 | `PROGRESSARR_CONFIG` | `/config` | Folder for the log, the finished list and saved settings |

@@ -81,6 +81,16 @@ h2 b { background: var(--panel2); border: 1px solid var(--border); color: var(--
 .row .why.blocked { color: var(--warn); }
 .row .right { flex: none; text-align: right; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; background: var(--ok); color: var(--bg); }
+.drives { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.drive { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 14px; min-width: 0; }
+.drive strong { display: block; overflow-wrap: anywhere; }
+.drive .meter { height: 8px; border-radius: 6px; background: var(--track); overflow: hidden; margin: 6px 0; }
+.drive .meter i { display: block; height: 100%; background: var(--ok); }
+.drive small { color: var(--muted); }
+.drive.low { border-color: var(--bad); }
+.drive.low .meter i { background: var(--bad); }
+.drive.low small { color: var(--bad); font-weight: 600; }
+.row .fix { display: block; color: var(--bad); font-weight: 600; font-size: 14px; }
 .mark.bad { background: var(--bad); } .mark.wait { background: var(--track); color: var(--muted); }
 details { margin-top: 22px; }
 summary { cursor: pointer; color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; }
@@ -158,6 +168,10 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 </header>
 <main id="view-progress">
   <div class="apps" id="apps"></div>
+  <section id="drivebox" hidden>
+    <h2>Drive space <b id="n-low"></b></h2>
+    <div class="drives" id="drives"></div>
+  </section>
   <h2>Moving now <b id="n-active">0</b></h2>
   <div id="active"></div>
   <h2>Waiting <b id="n-waiting">0</b></h2>
@@ -215,6 +229,23 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
       <label class="inline">Ask Radarr and Sonarr every <input type="number" id="poll" min="5" max="300" step="1" inputmode="numeric"> seconds</label>
       <p class="err" id="poll-err"></p>
       <p class="hint">Lower is fresher. Higher is gentler on the apps. 15 is a good middle.</p>
+    </section>
+    <section class="panel">
+      <h3>Drive space</h3>
+      <label class="inline">Show a drive in red below <input type="number" id="low" min="1" max="5000" step="1" inputmode="numeric"> GB free</label>
+      <p class="err" id="low-err"></p>
+    </section>
+    <section class="panel">
+      <h3>Phone messages</h3>
+      <label class="field">Address (leave empty to keep them off)
+        <input type="url" id="notify" placeholder="https://ntfy.sh/your-own-topic" autocomplete="off" spellcheck="false" inputmode="url">
+      </label>
+      <p class="err" id="notify-err"></p>
+      <p class="hint">A message when an import finishes, fails or gets stuck. Works with the free ntfy app: pick a long, hard-to-guess topic name, because anyone who knows it can read the messages.</p>
+      <div class="acts">
+        <button type="button" class="ghost" id="notify-test">Send a test</button>
+        <span class="result" id="notify-result" role="status"></span>
+      </div>
     </section>
     <section class="panel">
       <h3>Look</h3>
@@ -328,9 +359,10 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
     parts.release.textContent = item.release || "";
     parts.release.title = item.release || "";
     parts.big.textContent = item.total ? size(item.done) + " of " + size(item.total) : "Working out the size…";
+    var idle = item.state === "starting" ? item.stage || "Getting ready to move the file" : "Measuring speed…";
     var speed = item.speed > 0 ? (item.speed / 1e6).toFixed(1) + " MB/s" : "";
     var left = item.eta !== null && item.eta !== undefined ? "about " + span(item.eta) + " left" : "";
-    parts.sub.textContent = [speed, left].filter(Boolean).join(" · ") || (item.state === "starting" ? "Getting ready to move the file" : "Measuring speed…");
+    parts.sub.textContent = [speed, left].filter(Boolean).join(" · ") || idle;
     parts.when.textContent = "Started " + clock(item.started) + " · running " + span(now - item.started);
     parts.note.textContent = (item.messages || []).join(" · ") || (quiet ? "No change for " + span(now - item.changed) + ". It may be checking the file, or the disk is busy." : "");
   }
@@ -371,6 +403,7 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
     row.appendChild(el("span", "mark wait", "…"));
     var name = el("div", "name", entry.title || entry.release);
     name.appendChild(el("span", "why" + (entry.blocked ? " blocked" : ""), (entry.reasons || entry.messages || []).join(" · ")));
+    if (entry.fix) name.appendChild(el("span", "fix", entry.fix));
     row.appendChild(name);
     var right = el("div", "right", entry.app);
     if (entry.size || entry.total) right.appendChild(el("div", "", size(entry.size || entry.total)));
@@ -392,7 +425,27 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
     return row;
   }
 
+  function renderDrives(drives, lowGb) {
+    $("drivebox").hidden = !drives.length;
+    var low = 0;
+    $("drives").replaceChildren.apply($("drives"), drives.map(function (drive) {
+      var bad = drive.free < lowGb * 1e9;
+      if (bad) low++;
+      var card = el("div", "drive" + (bad ? " low" : ""));
+      card.appendChild(el("strong", "", drive.names.join(" · ")));
+      var meter = el("div", "meter");
+      var fill = el("i");
+      fill.style.width = Math.max(1, Math.min(100, 100 * (1 - drive.free / drive.total))) + "%";
+      meter.appendChild(fill);
+      card.appendChild(meter);
+      card.appendChild(el("small", "", (drive.free >= 1e12 ? (drive.free / 1e12).toFixed(2) + " TB" : size(drive.free || 1)) + " free of " + (drive.total / 1e12).toFixed(1) + " TB" + (bad ? " · LOW" : "")));
+      return card;
+    }));
+    $("n-low").textContent = low ? low + " low" : "";
+  }
+
   function render(data) {
+    renderDrives(data.drives || [], data.low_gb);
     $("version").textContent = "v" + data.version;
     $("fact-version").textContent = "Progressarr " + data.version;
     var chips = [el("span", "chip ver", "Progressarr version " + data.version)];
@@ -498,6 +551,11 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
     $("poll").min = data.poll_min;
     $("poll").max = data.poll_max;
     $("poll-err").textContent = "";
+    $("low").value = data.low_gb;
+    $("low-err").textContent = "";
+    $("notify").value = data.notify_url;
+    $("notify-err").textContent = "";
+    say("notify-result", "", "");
     $("fact-port").textContent = data.container.port || "?";
     $("fact-config").textContent = data.container.config || "none";
     $("fact-tz").textContent = data.container.timezone || "not set";
@@ -522,7 +580,7 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
   }
 
   $("save").addEventListener("click", function () {
-    var body = { poll_seconds: $("poll").value };
+    var body = { poll_seconds: $("poll").value, low_gb: $("low").value, notify_url: $("notify").value };
     KINDS.forEach(function (kind) { body[kind] = typed(kind); });
     $("save").disabled = true;
     say("save-note", "", "Saving…");
@@ -541,6 +599,8 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
         $(kind + "-key-err").textContent = errors[kind + ".api_key"] || "";
       });
       $("poll-err").textContent = errors.poll_seconds || "";
+      $("low-err").textContent = errors.low_gb || "";
+      $("notify-err").textContent = errors.notify_url || "";
       say("save-note", "bad", errors[""] || "Not saved. See the red lines below.");
     }).catch(function () {
       say("save-note", "bad", "Not saved: Progressarr did not answer.");
@@ -564,6 +624,17 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
       $(kind + "-forget").textContent = forget[kind] ? "Keep the saved key after all" : "Forget the saved key";
       $(kind + "-hint").textContent = forget[kind] ? "The saved key will be forgotten when you press Save." : HINTS.saved;
     });
+  });
+
+  $("notify-test").addEventListener("click", function () {
+    var button = $("notify-test");
+    button.disabled = true;
+    say("notify-result", "", "Sending…");
+    post("api/settings/notify-test", { notify_url: $("notify").value }).then(function (answer) {
+      say("notify-result", answer.ok ? "ok" : "bad", answer.message || "No answer.");
+    }).catch(function () {
+      say("notify-result", "bad", "Progressarr did not answer.");
+    }).then(function () { button.disabled = false; });
   });
 
   function disarm() {

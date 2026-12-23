@@ -29,7 +29,7 @@ def _tail(path, lines):
 
 
 BODY_LIMIT = 16384
-SETTINGS_POSTS = ("/api/settings", "/api/settings/test", "/api/settings/reset")
+SETTINGS_POSTS = ("/api/settings", "/api/settings/test", "/api/settings/reset", "/api/settings/notify-test")
 
 
 def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_change=None):
@@ -67,6 +67,7 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
             elif url.path == "/api/status":
                 data = tracker.snapshot()
                 data["poll_seconds"] = settings.poll_seconds
+                data["low_gb"] = settings.low_gb
                 self._send(200, json.dumps(data), "application/json")
             elif url.path == "/api/settings":
                 self._send(200, json.dumps(settings.public()), "application/json")
@@ -110,10 +111,11 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
                 payload = json.loads(body.decode("utf-8")) if body else {}
             except ValueError:
                 return self._send(400, json.dumps({"ok": False, "errors": {"": "Could not read what was sent."}}), "application/json")
-            if path == "/api/settings/test":
+            if path in ("/api/settings/test", "/api/settings/notify-test"):
                 if settings.locked:
                     return self._send(403, json.dumps({"ok": False, "message": "Settings are locked."}), "application/json")
-                return self._send(200, json.dumps(settings.test(payload)), "application/json")
+                test = settings.test if path == "/api/settings/test" else settings.test_notify
+                return self._send(200, json.dumps(test(payload)), "application/json")
             try:
                 kept = True
                 if path == "/api/settings/reset":
