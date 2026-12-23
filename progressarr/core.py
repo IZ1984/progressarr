@@ -30,6 +30,9 @@ PARTIAL = ".partial~"  # suffix some versions give a file while it is being copi
 RECENT_SECONDS = 120  # a library file changed this recently may be the one arriving
 SPEED_WINDOW = 180  # seconds of history used for the speed and time-left figures
 WAITING_STATES = ("importPending", "importBlocked", "failedPending")
+# Moving a movie or series to another folder or drive: command name -> where its list is
+MOVE_COMMANDS = {"MoveMovie": None, "MoveSeries": None, "BulkMoveMovie": "movies", "BulkMoveSeries": "series"}
+MOVING_MESSAGE = re.compile(r"from '(.+)' to '(.+)'(?: \((\d+)/(\d+)\))?$")
 
 _TIME = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)?$")
 
@@ -338,6 +341,8 @@ class Tracker:
                     }
                 )
 
+        self._poll_moves(client, commands, now, seen)
+
         # 3. Anything followed before that the app no longer lists has ended.
         back = {entry["key"]: entry for entry in waiting}
         for key in [k for k in self._items if k.startswith(prefix) and k not in seen]:
@@ -348,6 +353,113 @@ class Tracker:
         with self._lock:
             self._waiting[client.name] = waiting
         self._tell_blocked(client, waiting)
+
+    # ------------------------------------------------- moves to another folder
+
+    def _poll_moves(self, client, commands, now, seen):
+        """A movie or series being moved to another folder or drive (started in the app)."""
+        prefix = client.name + ":mv:"
+        running, ended = set(), {}
+        for command in commands:
+            name = command.get("name")
+            if name not in MOVE_COMMANDS:
+                continue
+            body = command.get("body") or {}
+            status = command.get("status")
+            listed = MOVE_COMMANDS[name]
+            entries = (body.get(listed) or []) if listed else [body]
+            number = command.get("id")
+            if status not in ("queued", "started"):
+                ended[number] = status
+                continue
+            if status == "queued":
+                key = "%s%s:0" % (prefix, number)
+                running.add(key)
+                item = self._item(key, client, now)
+                what = "%d titles" % len(entries) if listed else (self._move_title(client, body) or "A title")
+                self._set(item, title="Move of " + what, state="waiting", messages=["Queued in %s" % client.name])
+                continue
+            # The app says which title it is on in the command's message.
+            match = MOVING_MESSAGE.search(command.get("message") or "")
+            index = int(match.group(3)) - 1 if match and match.group(3) else 0
+            entry = entries[index] if index < len(entries) else {}
+            source = entry.get("sourcePath") or (match.group(1) if match else "")
+            target = entry.get("destinationPath") or (match.group(2) if match else "")
+            if not source or not target or source.rstrip("/\\") == target.rstrip("/\\"):
+                continue
+            key = "%s%s:%d" % (prefix, number, index)
+            # a bulk move that was queued a moment ago used entry 0 as its placeholder
+            placeholder = self._items.get(key)
+            if placeholder and placeholder["state"] == "waiting":
+                with self._lock:
+                    del self._items[key]
+            running.add(key)
+            item = self._item(key, client, now)
+            item["_move"] = (source.rstrip("/\\"), target.rstrip("/\\"))
+            item["title"] = self._move_title(client, entry) or _paths(source).basename(source.rstrip("/\\"))
+            item["release"] = "Moving from %s to %s" % (_folder_name(source), _folder_name(target))
+            if listed and len(entries) - index - 1 > 0:
+                item["release"] += " · %d more after this" % (len(entries) - index - 1)
+            self._measure_move(client, item, now)
+        seen.update(running)
+        for key in [k for k in self._items if k.startswith(prefix) and k not in running]:
+            item = self._items[key]
+            if item["state"] == "waiting":
+                self._finish(key, None, now)
+                continue
+            number = int(key[len(prefix):].split(":")[0])
+            source, target = item["_move"]
+            try:
+                left = self._tree(client, source)
+                arrived = self._tree(client, target)
+            except ArrError:
+                continue  # look again next time
+            stuck = [name for name in left if is_video(name)]
+            if ended.get(number) == "failed" or stuck or not arrived:
+                self._finish(key, False, now, "Files are still in the old folder. Look in %s's log." % client.name
+                             if stuck else "The move did not finish. Look in %s's log." % client.name)
+            else:
+                item["total"] = max(item["total"], sum(arrived.values()))
+                self._finish(key, True, now)
+
+    def _move_title(self, client, entry):
+        kind, ident = ("movie", entry.get("movieId")) if client.kind == "radarr" else ("series", entry.get("seriesId"))
+        found = self._cached(client, kind, ident) or {}
+        title = found.get("title") or ""
+        if title and kind == "movie" and found.get("year"):
+            title += " (%s)" % found["year"]
+        return title
+
+    def _tree(self, client, folder, depth=3):
+        """Every file under a folder, as {name inside the folder: size}."""
+        found, todo, looked = {}, [(folder, "", 0)], 0
+        while todo and looked < 200:
+            path, inside, level = todo.pop()
+            folders, files = client.list_dir(path)
+            looked += 1
+            for entry in files:
+                name = entry["name"]
+                if name.endswith(PARTIAL):
+                    name = name[: -len(PARTIAL)]
+                found[inside + name] = found.get(inside + name, 0) + entry["size"]
+            if level < depth:
+                todo += [(f["path"], inside + f["name"] + "/", level + 1) for f in folders]
+        return found
+
+    def _measure_move(self, client, item, now):
+        source, target = item["_move"]
+        try:
+            left = self._tree(client, source)
+            arrived = self._tree(client, target)
+        except ArrError as error:
+            self._set(item, messages=[str(error)], updated=now)
+            return
+        # Everything still to go, plus what has already gone. A file half copied is in both.
+        whole = sum(left.values()) + sum(size for name, size in arrived.items() if name not in left)
+        total = max(item["_src_max"], whole)
+        item["_src_max"] = total
+        self._progress(item, min(sum(arrived.values()), total), total, now,
+                       stage="Waiting for %s to start copying." % client.name)
 
     # ----------------------------------------------------------------- drives
 
@@ -654,6 +766,14 @@ class Tracker:
         done = max(0, item["_src_max"] - source_now) + (growing["size"] if growing else 0)
         if total:
             done = min(done, total)
+        stage = "" if done else self._stage(client, item, library)
+        name = growing["name"] if growing else ""
+        if name.endswith(PARTIAL):
+            name = name[: -len(PARTIAL)]
+        self._progress(item, done, total, now, stage=stage, name=name, moving=bool(growing))
+
+    def _progress(self, item, done, total, now, stage="", name="", moving=False):
+        """Work out speed and time left from how much has arrived, and log it."""
         samples = item["_samples"]
         if samples and done < samples[-1][1]:
             samples.clear()
@@ -668,14 +788,10 @@ class Tracker:
             speed = (done - samples[0][1]) / span
             if speed > 0 and total:
                 eta = (total - done) / speed
-        stage = "" if done else self._stage(client, item, library)
-        name = growing["name"] if growing else ""
-        if name.endswith(PARTIAL):
-            name = name[: -len(PARTIAL)]
         self._set(
-            item, done=done, total=total, speed=speed, eta=eta, updated=now, messages=[], stage=stage,
+            item, done=done, total=total, speed=speed, eta=eta, updated=now, messages=[], stage="" if done else stage,
             percent=round(done * 100.0 / total, 1) if total else None,
-            state="moving" if growing or done else "starting", file=name or item["file"],
+            state="moving" if moving or done else "starting", file=name or item["file"],
         )
         if not item["_announced"]:
             item["_announced"] = True
@@ -713,10 +829,11 @@ class Tracker:
         else:
             self.log.warning("%s | STOPPED | %s | %s", item["app"], item["title"], record["note"])
         self._save_history()
+        what = "move" if ":mv:" in key else "import"
         if ok:
-            self._send("%s: import finished" % item["app"], "%s\n%s in %s" % (item["title"], _size(item["total"]), _span(seconds)))
+            self._send("%s: %s finished" % (item["app"], what), "%s\n%s in %s" % (item["title"], _size(item["total"]), _span(seconds)))
         else:
-            self._send("%s: import failed" % item["app"], "%s\n%s" % (item["title"], record["note"]))
+            self._send("%s: %s failed" % (item["app"], what), "%s\n%s" % (item["title"], record["note"]))
 
     def clear_recent(self):
         """Empty the Finished list. It is Progressarr's own list: nothing is sent to the apps."""
@@ -763,6 +880,12 @@ class Tracker:
             os.replace(self._history_path + ".tmp", self._history_path)
         except OSError as error:
             self.log.debug("could not save history: %s", error)
+
+
+def _folder_name(path):
+    """The name of the folder a title sits in (usually the drive's root folder)."""
+    tools = _paths(path)
+    return tools.basename(tools.dirname(path.rstrip("/\\"))) or path
 
 
 def _size(value):

@@ -86,6 +86,8 @@ settings.
 
 - **Drive space**: a bar for each drive Radarr and Sonarr keep files on, red when
   it drops below the limit you set (50 GB to start with).
+- **Moving to another drive**: when you move a movie or series to another folder
+  in Radarr or Sonarr, it gets a wheel too, with from and to, speed and time left.
 - **What it is waiting for**: before a file starts arriving it says why, for
   example that the old file is being moved to the recycle bin.
 - **Not enough free space**: which drive, and how much to clear.
