@@ -26,6 +26,8 @@ library folder with the size of the file in your download folder.
   cannot start, stop, change or delete anything.
 - **Clear finished** empties Progressarr's own list and nothing else. Radarr,
   Sonarr and your files are not touched, and the log file keeps its lines.
+- The **Settings** page changes Progressarr's own settings and nothing else:
+  where Radarr and Sonarr are, and how often to ask them.
 - It needs **no access to your media or download folders**. It asks Radarr and
   Sonarr for the file sizes.
 - It has no login of its own. Keep it on your home network and do not open its
@@ -56,7 +58,31 @@ Then open `http://your-server:9797`.
 The API key of each app is under **Settings > General > API Key**. You can use
 only Radarr or only Sonarr: leave the other one out.
 
-### Settings
+You can also leave all four lines out, start it, and fill them in on the
+**Settings** page instead.
+
+### The Settings page
+
+**Settings**, in the top bar, has the same things on screen:
+
+- the address and API key of Radarr and of Sonarr, each with a **Test** button
+- how often it asks the apps
+- the theme
+- a button to go back to the settings the container was started with
+
+Press **Save** and it reconnects at once: no restart. What you save is written to
+`settings.json` in the config folder, so it survives a restart, and it wins over
+the lines in the compose file from then on.
+
+API keys are never shown again once saved, and never sent to the page. A saved
+key belongs to the address it was saved for: point the address at another machine
+and the key is dropped, so it cannot be sent somewhere it was not meant for.
+
+The page has no login. If you would rather it could not be changed from a
+browser, set `PROGRESSARR_LOCK_SETTINGS=true`: the page then only shows the
+settings.
+
+### Settings at start-up
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -66,7 +92,8 @@ only Radarr or only Sonarr: leave the other one out.
 | `SONARR_API_KEY` | none | Sonarr's API key |
 | `PROGRESSARR_PORT` | `9797` | Port of the page |
 | `POLL_SECONDS` | `15` | How often it reads the apps (5 or more) |
-| `PROGRESSARR_CONFIG` | `/config` | Folder for the log and the finished list |
+| `PROGRESSARR_CONFIG` | `/config` | Folder for the log, the finished list and saved settings |
+| `PROGRESSARR_LOCK_SETTINGS` | off | `true` makes the Settings page read-only |
 | `TZ` | UTC | Time zone for the times in the log |
 
 If an API key is left empty, Progressarr asks the app for it the same way the

@@ -1,12 +1,15 @@
 """The small web server: one page, and the data behind it.
 
-Everything is a GET, except one POST that empties Progressarr's own Finished list.
+Everything is a GET, except the POSTs that change Progressarr itself: emptying its own
+Finished list, and saving its own settings. Nothing here can change Radarr or Sonarr.
 """
 
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+
+from .settings import Settings, SettingsError
 
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
 CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:"
@@ -25,7 +28,21 @@ def _tail(path, lines):
     return "\n".join(text.splitlines()[-lines:])
 
 
-def serve(tracker, port, log_file=None, poll_seconds=15):
+BODY_LIMIT = 16384
+SETTINGS_POSTS = ("/api/settings", "/api/settings/test", "/api/settings/reset")
+
+
+def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_change=None):
+    """Start the page. `settings` is what the Settings page reads and saves; `on_change`
+    is called after a save so the next poll can start at once."""
+    if settings is None:
+        settings = Settings(env={"POLL_SECONDS": poll_seconds})
+
+    def changed():
+        tracker.set_clients(settings.clients())
+        if on_change:
+            on_change()
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "Progressarr"
 
@@ -49,8 +66,10 @@ def serve(tracker, port, log_file=None, poll_seconds=15):
                     self._send(200, handle.read(), "text/html")
             elif url.path == "/api/status":
                 data = tracker.snapshot()
-                data["poll_seconds"] = poll_seconds
+                data["poll_seconds"] = settings.poll_seconds
                 self._send(200, json.dumps(data), "application/json")
+            elif url.path == "/api/settings":
+                self._send(200, json.dumps(settings.public()), "application/json")
             elif url.path == "/api/log":
                 try:
                     lines = min(2000, max(1, int(parse_qs(url.query).get("lines", ["300"])[0])))
@@ -65,20 +84,47 @@ def serve(tracker, port, log_file=None, poll_seconds=15):
         do_HEAD = do_GET
 
         def do_POST(self):
-            # The one thing the page can change: Progressarr's own Finished list.
+            # What the page can change: Progressarr's own Finished list and its own settings.
             try:
-                length = min(4096, max(0, int(self.headers.get("Content-Length") or 0)))
+                length = max(0, int(self.headers.get("Content-Length") or 0))
             except ValueError:
                 length = 0
-            if length:
-                self.rfile.read(length)
-            if urlparse(self.path).path != "/api/clear-finished":
+            if length > BODY_LIMIT:
+                self.close_connection = True
+                return self._send(413, "too much", "text/plain")
+            body = self.rfile.read(length) if length else b""
+            path = urlparse(self.path).path
+            wanted = "clear-finished" if path == "/api/clear-finished" else "settings" if path in SETTINGS_POSTS else None
+            if wanted is None:
                 self._send(404, "not found", "text/plain")
-            elif self.headers.get("X-Progressarr") != "clear-finished":
+            elif self.headers.get("X-Progressarr") != wanted:
                 # Another website cannot add this header, so it cannot press the button for you.
                 self._send(403, "this request must come from the Progressarr page", "text/plain")
-            else:
+            elif wanted == "clear-finished":
                 self._send(200, json.dumps({"cleared": tracker.clear_recent()}), "application/json")
+            else:
+                self._settings(path, body)
+
+        def _settings(self, path, body):
+            try:
+                payload = json.loads(body.decode("utf-8")) if body else {}
+            except ValueError:
+                return self._send(400, json.dumps({"ok": False, "errors": {"": "Could not read what was sent."}}), "application/json")
+            if path == "/api/settings/test":
+                if settings.locked:
+                    return self._send(403, json.dumps({"ok": False, "message": "Settings are locked."}), "application/json")
+                return self._send(200, json.dumps(settings.test(payload)), "application/json")
+            try:
+                kept = True
+                if path == "/api/settings/reset":
+                    settings.reset()
+                else:
+                    kept = settings.update(payload)
+            except SettingsError as error:
+                answer = {"ok": False, "errors": error.errors}
+                return self._send(403 if error.locked else 400, json.dumps(answer), "application/json")
+            changed()
+            self._send(200, json.dumps({"ok": True, "kept": kept, "settings": settings.public()}), "application/json")
 
         def log_message(self, *args):  # keep the log for imports, not page views
             pass

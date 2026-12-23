@@ -46,10 +46,10 @@ main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 18px 20px 30px; 
 .chip.ok i { background: var(--ok); } .chip.bad i { background: var(--bad); } .chip.bad { border-color: var(--bad); }
 h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
 h2 b { background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 0 9px; font-size: 13px; letter-spacing: 0; }
-.clear { margin-left: 6px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 10px; padding: 9px 18px; font: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; }
-.clear:hover { filter: brightness(1.1); }
-.clear:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
-.clear:disabled { opacity: .6; cursor: default; }
+.clear, .go { margin-left: 6px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 10px; padding: 9px 18px; font: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.clear:hover, .go:hover { filter: brightness(1.1); }
+.clear:focus-visible, .go:focus-visible, .ghost:focus-visible, .tabs a:focus-visible, input:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
+.clear:disabled, .go:disabled, .ghost:disabled, input:disabled { opacity: .6; cursor: default; }
 .clear[hidden] { display: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
 .card { display: flex; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; min-width: 0; }
@@ -87,6 +87,41 @@ summary { cursor: pointer; color: var(--muted); font-size: 15px; text-transform:
 pre { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; max-height: 360px; overflow: auto; font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 footer { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--border); background: var(--panel); }
 footer .logo { width: 22px; height: 22px; }
+.tabs { display: flex; gap: 6px; margin-left: 8px; }
+.tabs a { padding: 7px 14px; border-radius: 10px; border: 1px solid transparent; color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 600; }
+.tabs a:hover { color: var(--text); }
+.tabs a.on { background: var(--panel2); border-color: var(--border); color: var(--text); }
+a.chip { color: inherit; text-decoration: none; border-color: var(--warn); font-weight: 600; }
+.setbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.setbar h2 { margin: 6px 0; }
+.go { margin-left: 0; padding: 11px 30px; font-size: 16px; }
+.savenote { font-size: 15px; }
+.savenote.ok, .result.ok, .panel h3 small.ok { color: var(--ok); }
+.savenote.bad, .result.bad, .panel h3 small.bad { color: var(--bad); }
+.lead { color: var(--muted); max-width: 80ch; margin: 6px 0 14px; font-size: 15px; }
+.banner { background: var(--panel); border: 1px solid var(--warn); border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+.banner[hidden] { display: none; }
+.setgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; min-width: 0; }
+.panel h3 { margin: 0 0 4px; font-size: 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.panel h3 small { font-weight: 500; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.field { display: block; margin-top: 12px; font-size: 14px; color: var(--muted); }
+.field input, .field select { display: block; width: 100%; margin-top: 4px; }
+input { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 15px; min-width: 0; }
+input::placeholder { color: var(--muted); opacity: .85; }
+.inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 15px; margin-top: 12px; }
+.inline input { width: 92px; }
+.hint { color: var(--muted); font-size: 13.5px; margin: 6px 0 0; }
+.err { color: var(--bad); font-size: 13.5px; margin: 4px 0 0; }
+.err:empty { display: none; }
+.acts { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 8px 16px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.ghost:hover { border-color: var(--accent); }
+.ghost[hidden] { display: none; }
+.result { font-size: 14px; overflow-wrap: anywhere; }
+dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 0; font-size: 15px; }
+dl.facts dt { color: var(--muted); }
+dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .wheel .spin, .dot { animation: none; } .wheel .bar { transition: none; } }
@@ -97,6 +132,7 @@ footer .logo { width: 22px; height: 22px; }
 <header>
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><polygon class="solid" points="32,3 61,15 3,15"/><rect class="solid" x="5" y="57" width="54" height="4" rx="1"/><path d="M18 22H46L29 37H40L19 52H47" stroke-width="5.5" stroke-linejoin="miter"/></svg>
   <h1>Progress<span>arr</span></h1>
+  <nav class="tabs" aria-label="Pages"><a href="#progress" id="tab-progress" class="on">Progress</a><a href="#settings" id="tab-settings">Settings</a></nav>
   <div class="live"><i class="dot" id="dot"></i><span id="live">Connecting…</span></div>
   <div class="spacer"></div>
   <label class="theme">Theme
@@ -120,7 +156,7 @@ footer .logo { width: 22px; height: 22px; }
     </select>
   </label>
 </header>
-<main>
+<main id="view-progress">
   <div class="apps" id="apps"></div>
   <h2>Moving now <b id="n-active">0</b></h2>
   <div id="active"></div>
@@ -129,6 +165,80 @@ footer .logo { width: 22px; height: 22px; }
   <h2>Finished <b id="n-recent">0</b> <button type="button" class="clear" id="clear" hidden title="Empties this list only. Radarr, Sonarr and your files are not touched.">Clear finished</button></h2>
   <div id="recent"></div>
   <details id="logbox"><summary>Log</summary><pre id="log">Open to load the log.</pre></details>
+</main>
+<main id="view-settings" hidden>
+  <div class="setbar">
+    <h2>Settings</h2>
+    <button type="button" class="go" id="save">Save</button>
+    <span class="savenote" id="save-note" role="status"></span>
+  </div>
+  <p class="lead">What you save here is kept, also after a restart, and wins over the lines the container was started with. Nothing on this page changes Radarr or Sonarr: it only tells Progressarr where to look.</p>
+  <div class="banner" id="locked" hidden>Settings are locked (PROGRESSARR_LOCK_SETTINGS is on). You can read them here but not change them.</div>
+  <div class="banner" id="notkept" hidden>The settings folder cannot be written to. A change works until the next restart, then it is lost.</div>
+  <div class="setgrid">
+    <section class="panel">
+      <h3><span class="badge radarr">Radarr</span><small id="radarr-state"></small></h3>
+      <label class="field">Address
+        <input type="url" id="radarr-url" placeholder="http://192.168.1.10:7878" autocomplete="off" spellcheck="false" inputmode="url">
+      </label>
+      <p class="err" id="radarr-url-err"></p>
+      <label class="field">API key
+        <input type="password" id="radarr-key" autocomplete="new-password" spellcheck="false">
+      </label>
+      <p class="err" id="radarr-key-err"></p>
+      <p class="hint" id="radarr-hint"></p>
+      <div class="acts">
+        <button type="button" class="ghost" id="radarr-test">Test</button>
+        <button type="button" class="ghost" id="radarr-forget" hidden>Forget the saved key</button>
+        <span class="result" id="radarr-result" role="status"></span>
+      </div>
+    </section>
+    <section class="panel">
+      <h3><span class="badge sonarr">Sonarr</span><small id="sonarr-state"></small></h3>
+      <label class="field">Address
+        <input type="url" id="sonarr-url" placeholder="http://192.168.1.10:8989" autocomplete="off" spellcheck="false" inputmode="url">
+      </label>
+      <p class="err" id="sonarr-url-err"></p>
+      <label class="field">API key
+        <input type="password" id="sonarr-key" autocomplete="new-password" spellcheck="false">
+      </label>
+      <p class="err" id="sonarr-key-err"></p>
+      <p class="hint" id="sonarr-hint"></p>
+      <div class="acts">
+        <button type="button" class="ghost" id="sonarr-test">Test</button>
+        <button type="button" class="ghost" id="sonarr-forget" hidden>Forget the saved key</button>
+        <span class="result" id="sonarr-result" role="status"></span>
+      </div>
+    </section>
+    <section class="panel">
+      <h3>Checking</h3>
+      <label class="inline">Ask Radarr and Sonarr every <input type="number" id="poll" min="5" max="300" step="1" inputmode="numeric"> seconds</label>
+      <p class="err" id="poll-err"></p>
+      <p class="hint">Lower is fresher. Higher is gentler on the apps. 15 is a good middle.</p>
+    </section>
+    <section class="panel">
+      <h3>Look</h3>
+      <label class="field">Theme
+        <select id="theme2" aria-label="Theme"></select>
+      </label>
+      <p class="hint">Changes at once, no need to save. Remembered in this browser, so each screen can have its own.</p>
+    </section>
+    <section class="panel">
+      <h3>About this copy</h3>
+      <dl class="facts">
+        <dt>Version</dt><dd id="fact-version"></dd>
+        <dt>Port</dt><dd id="fact-port"></dd>
+        <dt>Settings folder</dt><dd id="fact-config"></dd>
+        <dt>Time zone</dt><dd id="fact-tz"></dd>
+      </dl>
+      <p class="hint">The port, folder and time zone are fixed when the container is made. To change one, recreate the container.</p>
+    </section>
+    <section class="panel">
+      <h3>Start again</h3>
+      <p class="hint" id="reset-hint"></p>
+      <div class="acts"><button type="button" class="ghost" id="reset">Use the container's settings again</button></div>
+    </section>
+  </div>
 </main>
 <footer>
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><polygon class="solid" points="32,3 61,15 3,15"/><rect class="solid" x="5" y="57" width="54" height="4" rx="1"/><path d="M18 22H46L29 37H40L19 52H47" stroke-width="5.5" stroke-linejoin="miter"/></svg>
@@ -139,20 +249,26 @@ footer .logo { width: 22px; height: 22px; }
 (function () {
   var THEME_KEY = "progressarr-theme";
   var select = document.getElementById("theme");
+  var select2 = document.getElementById("theme2");
+  Array.prototype.forEach.call(select.options, function (option) { select2.appendChild(option.cloneNode(true)); });
   function setTheme(name) {
     if (!select.querySelector('option[value="' + name + '"]')) name = "zeus";
     document.documentElement.setAttribute("data-theme", name);
     select.value = name;
+    select2.value = name;
   }
   try { setTheme(localStorage.getItem(THEME_KEY) || "zeus"); } catch (e) { setTheme("zeus"); }
-  select.addEventListener("change", function () {
-    setTheme(select.value);
-    try { localStorage.setItem(THEME_KEY, select.value); } catch (e) {}
+  [select, select2].forEach(function (picker) {
+    picker.addEventListener("change", function () {
+      setTheme(picker.value);
+      try { localStorage.setItem(THEME_KEY, picker.value); } catch (e) {}
+    });
   });
 
   var RING = 2 * Math.PI * 52;
   var cards = {};
   var lastOk = 0;
+  var lastApps = [];
   var $ = function (id) { return document.getElementById(id); };
 
   function el(tag, cls, text) {
@@ -278,7 +394,15 @@ footer .logo { width: 22px; height: 22px; }
 
   function render(data) {
     $("version").textContent = "v" + data.version;
+    $("fact-version").textContent = "Progressarr " + data.version;
     var chips = [el("span", "chip ver", "Progressarr version " + data.version)];
+    if (!data.apps.length) {
+      var setup = el("a", "chip", "Nothing to watch yet: open Settings");
+      setup.href = "#settings";
+      chips.push(setup);
+    }
+    lastApps = data.apps;
+    showStates();
     $("apps").replaceChildren.apply($("apps"), chips.concat(data.apps.map(function (app) {
       var chip = el("span", "chip " + (app.ok ? "ok" : app.ok === false ? "bad" : ""));
       chip.appendChild(el("i"));
@@ -326,6 +450,155 @@ footer .logo { width: 22px; height: 22px; }
     }).catch(function () {});
   }
   $("logbox").addEventListener("toggle", loadLog);
+
+  // ------------------------------------------------------------ settings page
+  var KINDS = ["radarr", "sonarr"];
+  var RESET_TEXT = "Use the container's settings again";
+  var HINTS = {
+    saved: "A key is saved here. It is never shown again. Leave the box empty to keep it.",
+    container: "Using the key the container was started with. Leave the box empty to keep using it.",
+    auto: "No key is saved: Progressarr reads it from the app itself. If the app asks for a login, paste its key here. You find it in the app under Settings, General, API Key.",
+    none: "Not used. Type the address to switch it on. A key is only needed if the app asks for a login."
+  };
+  var settings = null, forget = {}, armed = null;
+
+  function post(path, body) {
+    return fetch(path, { method: "POST", cache: "no-store", body: JSON.stringify(body || {}),
+      headers: { "X-Progressarr": "settings", "Content-Type": "application/json" } }).then(function (r) { return r.json(); });
+  }
+  function say(id, kind, text) {
+    $(id).className = (id === "save-note" ? "savenote " : "result ") + kind;
+    $(id).textContent = text;
+  }
+  function showStates() {
+    KINDS.forEach(function (kind) {
+      var app = lastApps.filter(function (a) { return a.kind === kind; })[0];
+      var set = settings && settings.apps.filter(function (a) { return a.kind === kind; })[0];
+      var node = $(kind + "-state");
+      node.className = app && app.ok ? "ok" : app && app.ok === false ? "bad" : "";
+      node.textContent = !app ? (set && set.url ? "connecting…" : "not used")
+        : app.ok ? "connected" + (app.version ? " · version " + app.version : "") : app.ok === false ? app.error : "connecting…";
+    });
+  }
+  function fillSettings(data) {
+    settings = data;
+    forget = {};
+    data.apps.forEach(function (app) {
+      $(app.kind + "-url").value = app.url;
+      $(app.kind + "-key").value = "";
+      $(app.kind + "-key").placeholder = app.key === "saved" ? "Saved (hidden)" : app.key === "container" ? "Set on the container (hidden)" : "Empty";
+      $(app.kind + "-hint").textContent = HINTS[app.key] || "";
+      $(app.kind + "-forget").hidden = app.key !== "saved";
+      $(app.kind + "-forget").textContent = "Forget the saved key";
+      $(app.kind + "-url-err").textContent = "";
+      $(app.kind + "-key-err").textContent = "";
+      say(app.kind + "-result", "", "");
+    });
+    $("poll").value = data.poll_seconds;
+    $("poll").min = data.poll_min;
+    $("poll").max = data.poll_max;
+    $("poll-err").textContent = "";
+    $("fact-port").textContent = data.container.port || "?";
+    $("fact-config").textContent = data.container.config || "none";
+    $("fact-tz").textContent = data.container.timezone || "not set";
+    $("locked").hidden = !data.locked;
+    $("notkept").hidden = data.kept || data.locked;
+    $("reset-hint").textContent = data.saved
+      ? "Settings were saved on this page. This throws them away and goes back to the lines the container was started with."
+      : "Nothing has been saved on this page yet: the lines the container was started with are in use.";
+    Array.prototype.forEach.call(document.querySelectorAll("#view-settings input, #view-settings button"), function (node) {
+      node.disabled = data.locked;
+    });
+    if (!data.saved) $("reset").disabled = true;
+    disarm();
+    showStates();
+  }
+  function loadSettings() {
+    fetch("api/settings", { cache: "no-store" }).then(function (r) { return r.json(); }).then(fillSettings)
+      .catch(function () { say("save-note", "bad", "Could not load the settings."); });
+  }
+  function typed(kind) {
+    return { url: $(kind + "-url").value, api_key: $(kind + "-key").value, forget_key: !!forget[kind] };
+  }
+
+  $("save").addEventListener("click", function () {
+    var body = { poll_seconds: $("poll").value };
+    KINDS.forEach(function (kind) { body[kind] = typed(kind); });
+    $("save").disabled = true;
+    say("save-note", "", "Saving…");
+    post("api/settings", body).then(function (answer) {
+      if (answer.ok) {
+        fillSettings(answer.settings);
+        say("save-note", answer.kept ? "ok" : "bad", answer.kept ? "Saved. Reconnecting now."
+          : "In use now, but it could not be written down, so it will be lost at the next restart.");
+        refresh();
+        setTimeout(refresh, 1500);
+        return;
+      }
+      var errors = answer.errors || {};
+      KINDS.forEach(function (kind) {
+        $(kind + "-url-err").textContent = errors[kind + ".url"] || "";
+        $(kind + "-key-err").textContent = errors[kind + ".api_key"] || "";
+      });
+      $("poll-err").textContent = errors.poll_seconds || "";
+      say("save-note", "bad", errors[""] || "Not saved. See the red lines below.");
+    }).catch(function () {
+      say("save-note", "bad", "Not saved: Progressarr did not answer.");
+    }).then(function () { $("save").disabled = !!(settings && settings.locked); });
+  });
+
+  KINDS.forEach(function (kind) {
+    $(kind + "-test").addEventListener("click", function () {
+      var button = $(kind + "-test"), body = typed(kind);
+      body.kind = kind;
+      button.disabled = true;
+      say(kind + "-result", "", "Testing…");
+      post("api/settings/test", body).then(function (answer) {
+        say(kind + "-result", answer.ok ? "ok" : "bad", answer.message || "No answer.");
+      }).catch(function () {
+        say(kind + "-result", "bad", "Progressarr did not answer.");
+      }).then(function () { button.disabled = false; });
+    });
+    $(kind + "-forget").addEventListener("click", function () {
+      forget[kind] = !forget[kind];
+      $(kind + "-forget").textContent = forget[kind] ? "Keep the saved key after all" : "Forget the saved key";
+      $(kind + "-hint").textContent = forget[kind] ? "The saved key will be forgotten when you press Save." : HINTS.saved;
+    });
+  });
+
+  function disarm() {
+    clearTimeout(armed);
+    armed = null;
+    $("reset").textContent = RESET_TEXT;
+  }
+  $("reset").addEventListener("click", function () {
+    if (!armed) {
+      $("reset").textContent = "Press again to confirm";
+      armed = setTimeout(disarm, 6000);
+      return;
+    }
+    disarm();
+    post("api/settings/reset").then(function (answer) {
+      if (!answer.ok) { say("save-note", "bad", (answer.errors || {})[""] || "Not changed."); return; }
+      fillSettings(answer.settings);
+      say("save-note", "ok", "Back to the container's own settings.");
+      refresh();
+      setTimeout(refresh, 1500);
+    }).catch(function () { say("save-note", "bad", "Progressarr did not answer."); });
+  });
+
+  function route() {
+    var on = location.hash === "#settings";
+    $("view-settings").hidden = !on;
+    $("view-progress").hidden = on;
+    $("tab-settings").className = on ? "on" : "";
+    $("tab-progress").className = on ? "" : "on";
+    document.title = on ? "Settings · Progressarr" : "Progressarr";
+    if (on) { say("save-note", "", ""); loadSettings(); }
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+  route();
   refresh();
   setInterval(refresh, 4000);
   setInterval(tick, 1000);

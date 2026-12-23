@@ -77,6 +77,12 @@ class ArrClient:
         self.version = None
         self.server_time = None  # the app's own clock, from its last answer
         self._key = (api_key or "").strip()
+        self._given = self._key  # what it was set up with; `_key` may later hold a key it read itself
+
+    def same_as(self, other):
+        """True when the other client points at the same app, set up the same way."""
+        return (self.kind, self.url, self._given) == (
+            getattr(other, "kind", None), getattr(other, "url", None), getattr(other, "_given", None))
 
     def _request(self, path, params=None, use_key=True):
         url = self.url + path
@@ -114,7 +120,7 @@ class ArrClient:
             self._key = (info.get("apiKey") or "").strip()
             self.version = info.get("version") or self.version
             if not self._key:
-                raise ArrError("%s needs an API key: set %s_API_KEY" % (self.name, self.kind.upper()))
+                raise ArrError("%s needs an API key: add it in Settings" % self.name)
         return self._key
 
     def get(self, path, params=None):
@@ -164,15 +170,61 @@ class Tracker:
             (c.name, {"name": c.name, "kind": c.kind, "ok": None, "error": "", "version": None, "checked": None})
             for c in self.clients
         )
+        self._pending = None  # a new list of apps, waiting for the next poll to pick it up
         self._history_path = os.path.join(config_dir, "history.json") if config_dir else None
         self._load_history()
+
+    # ----------------------------------------------------------- changing apps
+
+    def set_clients(self, clients):
+        """Watch a different set of apps (the Settings page was saved).
+
+        The page shows the new list at once. The switch itself happens at the start of
+        the next poll, so a poll that is running is never changed under its feet.
+        """
+        with self._lock:
+            current = {c.name: c for c in (self.clients if self._pending is None else self._pending)}
+            new, apps = [], OrderedDict()
+            for client in clients:
+                old = current.get(client.name)
+                if old is not None and client.same_as(old):
+                    new.append(old)
+                    apps[old.name] = self._apps[old.name]
+                else:
+                    new.append(client)
+                    apps[client.name] = {"name": client.name, "kind": client.kind, "ok": None, "error": "",
+                                         "version": None, "checked": None}
+            self._apps = apps
+            self._pending = new
+
+    def _apply_pending(self):
+        with self._lock:
+            pending, self._pending = self._pending, None
+            if pending is None:
+                return
+            kept = {id(c) for c in pending}
+            gone = [c.name for c in self.clients if id(c) not in kept]
+            self.clients = pending
+            for name in gone:
+                # What was being followed belonged to the old address. Drop it quietly:
+                # it did not finish, and it did not fail.
+                self._waiting.pop(name, None)
+                for key in [k for k in self._items if k.startswith(name + ":")]:
+                    del self._items[key]
+                for key in [k for k in self._cache if k[0] == name]:
+                    del self._cache[key]
+        self.log.info("Now watching %s", " and ".join(c.name for c in pending) or "nothing: no address is set")
 
     # ------------------------------------------------------------------ polling
 
     def poll(self):
         """Read every app once. Never raises."""
-        for client in self.clients:
-            app = self._apps[client.name]
+        self._apply_pending()
+        for client in list(self.clients):
+            with self._lock:
+                if self._pending is not None and all(client is not c for c in self._pending):
+                    continue  # Settings were saved a moment ago and this one is on its way out
+                app = self._apps.get(client.name) or {"ok": None, "error": ""}
             try:
                 self._poll_app(client)
                 problem = ""
