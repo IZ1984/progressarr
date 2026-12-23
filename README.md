@@ -33,6 +33,13 @@ library folder with the size of the file in your download folder.
 - It has no login of its own. Keep it on your home network and do not open its
   port to the internet.
 
+## Leftovers
+
+The **Leftovers** page lists files and folders still sitting in the download folder that
+Radarr and Sonarr have finished with, with their sizes. It is a list only: nothing is moved
+or deleted. Anything still in a queue, held or set aside, or changed in the last two hours is
+not counted. SABnzbd is not asked, so check anything you downloaded by hand.
+
 ## Run it with Docker
 
 ```yaml

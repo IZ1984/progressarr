@@ -142,7 +142,7 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 <header>
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><polygon class="solid" points="32,3 61,15 3,15"/><rect class="solid" x="5" y="57" width="54" height="4" rx="1"/><path d="M18 22H46L29 37H40L19 52H47" stroke-width="5.5" stroke-linejoin="miter"/></svg>
   <h1>Progress<span>arr</span></h1>
-  <nav class="tabs" aria-label="Pages"><a href="#progress" id="tab-progress" class="on">Progress</a><a href="#settings" id="tab-settings">Settings</a></nav>
+  <nav class="tabs" aria-label="Pages"><a href="#progress" id="tab-progress" class="on">Progress</a><a href="#leftovers" id="tab-leftovers">Leftovers</a><a href="#settings" id="tab-settings">Settings</a></nav>
   <div class="live"><i class="dot" id="dot"></i><span id="live">Connecting…</span></div>
   <div class="spacer"></div>
   <label class="theme">Theme
@@ -179,6 +179,19 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
   <h2>Finished <b id="n-recent">0</b> <button type="button" class="clear" id="clear" hidden title="Empties this list only. Radarr, Sonarr and your files are not touched.">Clear finished</button></h2>
   <div id="recent"></div>
   <details id="logbox"><summary>Log</summary><pre id="log">Open to load the log.</pre></details>
+</main>
+<main id="view-leftovers" hidden>
+  <div class="setbar">
+    <h2>Leftover files and folders</h2>
+    <button type="button" class="go" id="look">Look now</button>
+    <span class="savenote" id="look-note" role="status"></span>
+  </div>
+  <p class="lead">Things in the download folder that Radarr and Sonarr have finished with. This is a list only: nothing is moved or deleted. SABnzbd is not asked, so if you download things yourself, check before you delete anything.</p>
+  <div id="left-box" hidden>
+    <h2>Left over <b id="n-left">0</b></h2>
+    <div id="left"></div>
+    <details><summary>Not counted: still in use <b id="n-kept"></b></summary><div id="kept"></div></details>
+  </div>
 </main>
 <main id="view-settings" hidden>
   <div class="setbar">
@@ -658,13 +671,42 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
     }).catch(function () { say("save-note", "bad", "Progressarr did not answer."); });
   });
 
+  // ------------------------------------------------------------ leftovers page
+  function leftRow(entry) {
+    var row = el("div", "row");
+    row.appendChild(el("span", "mark wait", entry.folder ? "📁" : "📄"));
+    var name = el("div", "name", entry.name);
+    name.appendChild(el("span", "why", entry.why));
+    name.appendChild(el("span", "why", entry.path));
+    row.appendChild(name);
+    row.appendChild(el("div", "right", (entry.whole ? "" : "over ") + (entry.size ? size(entry.size) : "empty")));
+    return row;
+  }
+  $("look").addEventListener("click", function () {
+    var button = $("look");
+    button.disabled = true;
+    say("look-note", "", "Looking… this can take a minute.");
+    fetch("api/leftovers", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (data) {
+      $("left-box").hidden = !data.ok;
+      if (!data.ok) { say("look-note", "bad", data.message); return; }
+      say("look-note", "ok", "Looked in " + data.looked.join(", ") + " at " + clock(data.checked) + ".");
+      $("n-left").textContent = data.leftover.length + (data.total ? " · " + size(data.total) : "");
+      $("n-kept").textContent = "(" + data.kept.length + ")";
+      renderList("left", data.leftover.map(leftRow), "Nothing is left over.");
+      renderList("kept", data.kept.map(leftRow), "Nothing.");
+    }).catch(function () {
+      say("look-note", "bad", "Progressarr did not answer.");
+    }).then(function () { button.disabled = false; });
+  });
+
   function route() {
-    var on = location.hash === "#settings";
-    $("view-settings").hidden = !on;
-    $("view-progress").hidden = on;
-    $("tab-settings").className = on ? "on" : "";
-    $("tab-progress").className = on ? "" : "on";
-    document.title = on ? "Settings · Progressarr" : "Progressarr";
+    var page = location.hash === "#settings" ? "settings" : location.hash === "#leftovers" ? "leftovers" : "progress";
+    var on = page === "settings";
+    ["progress", "leftovers", "settings"].forEach(function (name) {
+      $("view-" + name).hidden = name !== page;
+      $("tab-" + name).className = name === page ? "on" : "";
+    });
+    document.title = page === "progress" ? "Progressarr" : (on ? "Settings" : "Leftovers") + " · Progressarr";
     if (on) { say("save-note", "", ""); loadSettings(); }
     window.scrollTo(0, 0);
   }

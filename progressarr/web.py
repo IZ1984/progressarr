@@ -6,9 +6,12 @@ Finished list, and saving its own settings. Nothing here can change Radarr or So
 
 import json
 import os
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from . import leftovers
+from .core import ArrError
 from .settings import Settings, SettingsError
 
 PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html")
@@ -43,6 +46,8 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
         if on_change:
             on_change()
 
+    looking = threading.Lock()  # one look through the download folder at a time
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "Progressarr"
 
@@ -69,6 +74,8 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
                 data["poll_seconds"] = settings.poll_seconds
                 data["low_gb"] = settings.low_gb
                 self._send(200, json.dumps(data), "application/json")
+            elif url.path == "/api/leftovers":
+                self._leftovers()
             elif url.path == "/api/settings":
                 self._send(200, json.dumps(settings.public()), "application/json")
             elif url.path == "/api/log":
@@ -81,6 +88,20 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
                 self._send(200, "ok", "text/plain")
             else:
                 self._send(404, "not found", "text/plain")
+
+        def _leftovers(self):
+            if not looking.acquire(blocking=False):
+                return self._send(200, json.dumps({"ok": False, "message": "Already looking. Try again in a moment."}), "application/json")
+            try:
+                answer = dict(leftovers.scan(list(tracker.clients)), ok=True)
+            except ArrError as error:
+                answer = {"ok": False, "message": str(error)}
+            except Exception:
+                tracker.log.exception("could not look for leftovers")
+                answer = {"ok": False, "message": "Something went wrong, see the log."}
+            finally:
+                looking.release()
+            self._send(200, json.dumps(answer), "application/json")
 
         do_HEAD = do_GET
 
