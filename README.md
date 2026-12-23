@@ -1,0 +1,121 @@
+# Progressarr
+
+**See how far your Radarr and Sonarr imports have got.**
+
+Radarr and Sonarr tell you an import has *started*. They do not tell you how much of
+the file has been moved, how fast it is going or when it will finish. With big files
+moving between drives that can mean an hour of staring at a spinner.
+
+Progressarr is a small page that shows it live:
+
+- a **percentage wheel** for every film or episode being moved right now, with the
+  size moved, the speed and the time left
+- a **Waiting** list of downloads that have not started importing, with the reason
+  the app gives (for example "Not enough free space"). The moment one starts
+  moving, it becomes a wheel
+- a **Finished** list, with how long each import took
+- a **log file** with a line a minute for each import
+
+It works out the percentage by comparing the size of the file arriving in your
+library folder with the size of the file in your download folder.
+
+## What it does and does not do
+
+- It **only reads**. Every request it sends to Radarr and Sonarr is a read. It
+  cannot start, stop, change or delete anything.
+- It needs **no access to your media or download folders**. It asks Radarr and
+  Sonarr for the file sizes.
+- It has no login of its own. Keep it on your home network and do not open its
+  port to the internet.
+
+## Run it with Docker
+
+```yaml
+services:
+  progressarr:
+    image: ghcr.io/iz1984/progressarr:latest
+    container_name: progressarr
+    environment:
+      - TZ=Etc/UTC
+      - RADARR_URL=http://radarr:7878
+      - RADARR_API_KEY=your-radarr-key
+      - SONARR_URL=http://sonarr:8989
+      - SONARR_API_KEY=your-sonarr-key
+    volumes:
+      - /path/to/progressarr/config:/config
+    ports:
+      - 9797:9797
+    restart: unless-stopped
+```
+
+Then open `http://your-server:9797`.
+
+The API key of each app is under **Settings > General > API Key**. You can use
+only Radarr or only Sonarr: leave the other one out.
+
+### Settings
+
+| Setting | Default | What it is |
+|---|---|---|
+| `RADARR_URL` | none | Address of Radarr as this container reaches it |
+| `RADARR_API_KEY` | none | Radarr's API key |
+| `SONARR_URL` | none | Address of Sonarr as this container reaches it |
+| `SONARR_API_KEY` | none | Sonarr's API key |
+| `PROGRESSARR_PORT` | `9797` | Port of the page |
+| `POLL_SECONDS` | `15` | How often it reads the apps (5 or more) |
+| `PROGRESSARR_CONFIG` | `/config` | Folder for the log and the finished list |
+| `TZ` | UTC | Time zone for the times in the log |
+
+If an API key is left empty, Progressarr asks the app for it the same way the
+app's own web page does. That only works when the app does not ask for a login
+from Progressarr's address, so setting the key is the dependable way.
+
+### Building the image yourself
+
+```sh
+docker build -t progressarr .
+```
+
+## Run it without Docker
+
+It needs Python 3.9 or newer and nothing else.
+
+```sh
+RADARR_URL=http://localhost:7878 RADARR_API_KEY=... python -m progressarr
+```
+
+## The log
+
+`config/logs/progressarr.log`, also shown at the bottom of the page:
+
+```
+2026-01-01 21:45:29 | Radarr | STARTED | Some Film (2001) | 54.41 GB
+2026-01-01 21:46:29 | Radarr | Some Film (2001) |  72.1% | 39.20 GB of 54.41 GB | 22.1 MB/s | about 11 min left
+2026-01-01 21:58:02 | Radarr | FINISHED | Some Film (2001) | 54.41 GB in 2 h 25 min
+```
+
+## Good to know
+
+- A move **within one drive** is instant, so it goes straight to Finished without
+  a wheel.
+- If the apps are set to **copy or hardlink** instead of move (usual for
+  torrents), a multi-file season pack shows the progress of the file being copied
+  rather than of the whole pack.
+- "Quiet" on a wheel means the file size has not changed for a minute and a half.
+  The app may be checking the file, or the disk may be busy.
+- Tested with Radarr 7 and Sonarr 4.
+
+## Themes
+
+Sixteen themes, picked from the menu at the top right. The choice is remembered
+in your browser.
+
+## Tests
+
+```sh
+python -m unittest discover tests
+```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

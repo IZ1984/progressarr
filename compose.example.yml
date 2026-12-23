@@ -1,0 +1,15 @@
+services:
+  progressarr:
+    build: .
+    container_name: progressarr
+    environment:
+      - TZ=Etc/UTC
+      - RADARR_URL=http://radarr:7878
+      - RADARR_API_KEY=CHANGE_ME
+      - SONARR_URL=http://sonarr:8989
+      - SONARR_API_KEY=CHANGE_ME
+    volumes:
+      - ./config:/config
+    ports:
+      - 9797:9797
+    restart: unless-stopped

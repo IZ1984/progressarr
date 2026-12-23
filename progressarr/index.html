@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="zeus">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progressarr</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d1117'/%3E%3Cpath d='M17 16H47L28 33H40L18 50H48' fill='none' stroke='%23f5c518' stroke-width='7' stroke-linejoin='miter'/%3E%3C/svg%3E">
+<style>
+:root, [data-theme="zeus"] { --bg:#0b0e14; --panel:#141a24; --panel2:#1b2331; --border:#283346; --text:#eef2f8; --muted:#93a0b5; --accent:#f5c518; --accent2:#4aa8ff; --track:#263042; --ok:#3ecf8e; --warn:#ffb020; --bad:#ff5d5d; --on-accent:#141000; }
+[data-theme="volt"] { --bg:#07090b; --panel:#10151a; --panel2:#171e25; --border:#243039; --text:#f1fff4; --muted:#8aa39a; --accent:#c6ff00; --accent2:#00e5ff; --track:#1f2a31; --ok:#7dff7a; --warn:#ffd23f; --bad:#ff5470; --on-accent:#0c1400; }
+[data-theme="neon"] { --bg:#0d0221; --panel:#190b3a; --panel2:#22104d; --border:#3b1f7a; --text:#f6eaff; --muted:#a995d6; --accent:#ff2a6d; --accent2:#05d9e8; --track:#2b1560; --ok:#39ffb0; --warn:#ffe45e; --bad:#ff4d4d; --on-accent:#fff; }
+[data-theme="blackops"] { --bg:#0c0c0c; --panel:#161616; --panel2:#1e1e1e; --border:#333; --text:#ececec; --muted:#9a9a9a; --accent:#ff6a00; --accent2:#c8c8c8; --track:#2a2a2a; --ok:#8bc34a; --warn:#ffb300; --bad:#e53935; --on-accent:#140800; }
+[data-theme="legion"] { --bg:#120c0b; --panel:#1d1412; --panel2:#271b18; --border:#42302b; --text:#f0e6e2; --muted:#a8948d; --accent:#c62828; --accent2:#9aa7b0; --track:#33231f; --ok:#7cb342; --warn:#ffa000; --bad:#ff5252; --on-accent:#fff; }
+[data-theme="matchday"] { --bg:#06140d; --panel:#0c2116; --panel2:#112c1e; --border:#1f4a33; --text:#effaf3; --muted:#8fb5a0; --accent:#3ddc84; --accent2:#ffd54f; --track:#173a28; --ok:#69f0ae; --warn:#ffd54f; --bad:#ff6b6b; --on-accent:#02170b; }
+[data-theme="skull"] { --bg:#0a0a0a; --panel:#141414; --panel2:#1c1c1c; --border:#303030; --text:#f5f5f5; --muted:#9e9e9e; --accent:#f5f5f5; --accent2:#b71c1c; --track:#2a2a2a; --ok:#bdbdbd; --warn:#ffca28; --bad:#d32f2f; --on-accent:#0a0a0a; }
+[data-theme="knight"] { --bg:#090b10; --panel:#11141c; --panel2:#181c27; --border:#2a3040; --text:#e6e9f0; --muted:#8a92a6; --accent:#ffd000; --accent2:#5b6b8c; --track:#222838; --ok:#66bb6a; --warn:#ffd000; --bad:#ef5350; --on-accent:#141000; }
+[data-theme="colony"] { --bg:#050a08; --panel:#0b1410; --panel2:#101c16; --border:#1e3329; --text:#d6ffe6; --muted:#6f9c85; --accent:#39ff14; --accent2:#00bfa5; --track:#162a20; --ok:#39ff14; --warn:#ffea00; --bad:#ff3d00; --on-accent:#031400; }
+[data-theme="cyborg"] { --bg:#0b0b0d; --panel:#15161a; --panel2:#1d1f25; --border:#31343d; --text:#e9ecf1; --muted:#9097a3; --accent:#ff1a1a; --accent2:#9fb4c7; --track:#262930; --ok:#80cbc4; --warn:#ffb74d; --bad:#ff5252; --on-accent:#fff; }
+[data-theme="pulp"] { --bg:#16100a; --panel:#221810; --panel2:#2c2015; --border:#4a3724; --text:#fff3dc; --muted:#b9a283; --accent:#ffc400; --accent2:#e53935; --track:#3a2a1a; --ok:#9ccc65; --warn:#ffc400; --bad:#ff5a4f; --on-accent:#1a1200; }
+[data-theme="gattaca"] { --bg:#eef3f6; --panel:#ffffff; --panel2:#f5f9fb; --border:#cfdbe3; --text:#12222e; --muted:#587182; --accent:#00796b; --accent2:#1565c0; --track:#dbe5eb; --ok:#2e7d32; --warn:#b26a00; --bad:#c62828; --on-accent:#fff; }
+[data-theme="green"] { --bg:#f1f7f2; --panel:#ffffff; --panel2:#f6fbf7; --border:#cfe3d4; --text:#10281a; --muted:#527060; --accent:#1b8a3a; --accent2:#00695c; --track:#dcebe0; --ok:#1b8a3a; --warn:#b26a00; --bad:#c62828; --on-accent:#fff; }
+[data-theme="carbon"] { --bg:#16181b; --panel:#202327; --panel2:#282c31; --border:#3a3f46; --text:#f3f4f6; --muted:#a0a7b1; --accent:#ff6f61; --accent2:#7fd1c7; --track:#32373d; --ok:#7fd1c7; --warn:#ffc857; --bad:#ff5d5d; --on-accent:#1c0603; }
+[data-theme="violet"] { --bg:#0f0a1e; --panel:#1a1233; --panel2:#231844; --border:#3a2a6b; --text:#f3eeff; --muted:#a79bd0; --accent:#a855f7; --accent2:#38bdf8; --track:#2c1f55; --ok:#4ade80; --warn:#fbbf24; --bad:#fb7185; --on-accent:#fff; }
+[data-theme="classic"] { --bg:#f4f5f7; --panel:#ffffff; --panel2:#f9fafb; --border:#d5d9e0; --text:#1b1f27; --muted:#5d6675; --accent:#2563eb; --accent2:#0f766e; --track:#e2e6ec; --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --on-accent:#fff; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.logo { width: 40px; height: 40px; flex: none; }
+.logo path, .logo polygon, .logo rect { stroke: var(--accent); fill: none; }
+.logo .solid { fill: var(--accent); stroke: none; }
+h1 { font-size: 22px; margin: 0; letter-spacing: .3px; }
+h1 span { color: var(--accent); }
+.live { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin-left: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: pulse 2s infinite; }
+.dot.off { background: var(--bad); animation: none; }
+.spacer { flex: 1; }
+label.theme { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+select { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 15px; }
+main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 18px 20px 30px; flex: 1; }
+.apps { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); font-size: 14px; }
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.chip.ok i { background: var(--ok); } .chip.bad i { background: var(--bad); } .chip.bad { border-color: var(--bad); }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
+h2 b { background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 0 9px; font-size: 13px; letter-spacing: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
+.card { display: flex; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; min-width: 0; }
+.wheel { position: relative; width: 150px; height: 150px; flex: none; }
+.wheel svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.wheel circle { fill: none; stroke-width: 11; }
+.wheel .track { stroke: var(--track); }
+.wheel .bar { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1.2s ease; }
+.wheel .spin { stroke: var(--accent2); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 26 340; transform-origin: 60px 60px; animation: spin 1.8s linear infinite; opacity: .9; }
+.card.quiet .spin, .card.starting .bar { display: none; }
+.card.quiet .bar { stroke: var(--warn); }
+.wheel .pct { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; font-size: 30px; font-variant-numeric: tabular-nums; }
+.wheel .pct small { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.info { min-width: 0; flex: 1; }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; background: var(--accent); color: var(--on-accent); }
+.badge.sonarr { background: var(--accent2); color: var(--bg); }
+.title { font-size: 19px; font-weight: 650; margin: 6px 0 2px; overflow-wrap: anywhere; }
+.release { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.big { font-size: 16px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.sub { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.note { font-size: 14px; color: var(--warn); margin-top: 4px; }
+.empty { background: var(--panel); border: 1px dashed var(--border); border-radius: 16px; padding: 26px; text-align: center; color: var(--muted); font-size: 17px; }
+.empty strong { display: block; color: var(--text); font-size: 20px; margin-bottom: 4px; }
+.list { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; max-height: 420px; overflow-y: auto; }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--border); min-width: 0; }
+.row:last-child { border-bottom: 0; }
+.row .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.row .why { display: block; color: var(--muted); font-size: 13.5px; }
+.row .why.blocked { color: var(--warn); }
+.row .right { flex: none; text-align: right; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 15px; background: var(--ok); color: var(--bg); }
+.mark.bad { background: var(--bad); } .mark.wait { background: var(--track); color: var(--muted); }
+details { margin-top: 22px; }
+summary { cursor: pointer; color: var(--muted); font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; }
+pre { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; max-height: 360px; overflow: auto; font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+footer { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--border); background: var(--panel); }
+footer .logo { width: 22px; height: 22px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .wheel .spin, .dot { animation: none; } .wheel .bar { transition: none; } }
+@media (max-width: 520px) { .cards { grid-template-columns: 1fr; } .card { flex-direction: column; text-align: center; } .release { white-space: normal; } header { flex-wrap: wrap; } .spacer { display: none; } label.theme { width: 100%; } select { flex: 1; } }
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><polygon class="solid" points="32,3 61,15 3,15"/><rect class="solid" x="5" y="57" width="54" height="4" rx="1"/><path d="M18 22H46L29 37H40L19 52H47" stroke-width="5.5" stroke-linejoin="miter"/></svg>
+  <h1>Progress<span>arr</span></h1>
+  <div class="live"><i class="dot" id="dot"></i><span id="live">Connecting…</span></div>
+  <div class="spacer"></div>
+  <label class="theme">Theme
+    <select id="theme" aria-label="Theme">
+      <option value="zeus">⚡ Zeus (dark)</option>
+      <option value="volt">🔋 Volt (dark)</option>
+      <option value="neon">🌃 Neon city</option>
+      <option value="blackops">🎯 Black ops</option>
+      <option value="legion">⚙️ Iron legion</option>
+      <option value="matchday">⚽ Matchday</option>
+      <option value="skull">💀 Skull</option>
+      <option value="knight">🦇 Dark knight</option>
+      <option value="colony">👽 Colony</option>
+      <option value="cyborg">🤖 Cyborg</option>
+      <option value="pulp">🍔 Pulp</option>
+      <option value="gattaca">🧬 Gattaca (light)</option>
+      <option value="green">🌿 Green</option>
+      <option value="carbon">🪸 Carbon &amp; coral</option>
+      <option value="violet">🔮 Electric violet</option>
+      <option value="classic">☀️ Classic (light)</option>
+    </select>
+  </label>
+</header>
+<main>
+  <div class="apps" id="apps"></div>
+  <h2>Moving now <b id="n-active">0</b></h2>
+  <div id="active"></div>
+  <h2>Waiting <b id="n-waiting">0</b></h2>
+  <div id="waiting"></div>
+  <h2>Finished <b id="n-recent">0</b></h2>
+  <div id="recent"></div>
+  <details id="logbox"><summary>Log</summary><pre id="log">Open to load the log.</pre></details>
+</main>
+<footer>
+  <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><polygon class="solid" points="32,3 61,15 3,15"/><rect class="solid" x="5" y="57" width="54" height="4" rx="1"/><path d="M18 22H46L29 37H40L19 52H47" stroke-width="5.5" stroke-linejoin="miter"/></svg>
+  <span>Progressarr <span id="version"></span> · open source · it only reads, it never changes your library</span>
+</footer>
+<script>
+"use strict";
+(function () {
+  var THEME_KEY = "progressarr-theme";
+  var select = document.getElementById("theme");
+  function setTheme(name) {
+    if (!select.querySelector('option[value="' + name + '"]')) name = "zeus";
+    document.documentElement.setAttribute("data-theme", name);
+    select.value = name;
+  }
+  try { setTheme(localStorage.getItem(THEME_KEY) || "zeus"); } catch (e) { setTheme("zeus"); }
+  select.addEventListener("change", function () {
+    setTheme(select.value);
+    try { localStorage.setItem(THEME_KEY, select.value); } catch (e) {}
+  });
+
+  var RING = 2 * Math.PI * 52;
+  var cards = {};
+  var lastOk = 0;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  function size(bytes) {
+    if (!bytes) return "?";
+    return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB";
+  }
+  function span(seconds) {
+    var minutes = Math.max(1, Math.round(seconds / 60));
+    return minutes >= 60 ? Math.floor(minutes / 60) + " h " + (minutes % 60) + " min" : minutes + " min";
+  }
+  function clock(epoch) {
+    return new Date(epoch * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  function svg(tag, attrs) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var key in attrs) node.setAttribute(key, attrs[key]);
+    return node;
+  }
+
+  function makeCard(item) {
+    var card = el("div", "card");
+    var wheel = el("div", "wheel");
+    var ring = svg("svg", { viewBox: "0 0 120 120", role: "img" });
+    ring.appendChild(svg("circle", { "class": "track", cx: 60, cy: 60, r: 52 }));
+    var bar = svg("circle", { "class": "bar", cx: 60, cy: 60, r: 52, "stroke-dasharray": RING, "stroke-dashoffset": RING });
+    ring.appendChild(bar);
+    ring.appendChild(svg("circle", { "class": "spin", cx: 60, cy: 60, r: 52 }));
+    wheel.appendChild(ring);
+    var pct = el("div", "pct");
+    wheel.appendChild(pct);
+    var info = el("div", "info");
+    var parts = { card: card, bar: bar, ring: ring, pct: pct, badge: el("span", "badge"), title: el("div", "title"),
+      release: el("div", "release"), big: el("div", "big"), sub: el("div", "sub"), when: el("div", "sub"), note: el("div", "note") };
+    ["badge", "title", "release", "big", "sub", "when", "note"].forEach(function (k) { info.appendChild(parts[k]); });
+    card.appendChild(wheel);
+    card.appendChild(info);
+    return parts;
+  }
+
+  function updateCard(parts, item, now) {
+    var known = item.percent !== null && item.percent !== undefined;
+    var quiet = item.state === "moving" && now - item.changed > 90;
+    parts.card.className = "card " + item.state + (quiet ? " quiet" : "");
+    parts.bar.setAttribute("stroke-dashoffset", RING * (1 - (known ? item.percent : 0) / 100));
+    parts.ring.setAttribute("aria-label", known ? item.percent + " percent" : "starting");
+    parts.pct.textContent = known ? item.percent.toFixed(1) + "%" : "…";
+    parts.pct.appendChild(el("small", "", item.state === "starting" ? "starting" : quiet ? "quiet" : "moved"));
+    parts.badge.textContent = item.app;
+    parts.badge.className = "badge " + item.kind;
+    parts.title.textContent = item.title || item.release || "Import";
+    parts.release.textContent = item.release || "";
+    parts.release.title = item.release || "";
+    parts.big.textContent = item.total ? size(item.done) + " of " + size(item.total) : "Working out the size…";
+    var speed = item.speed > 0 ? (item.speed / 1e6).toFixed(1) + " MB/s" : "";
+    var left = item.eta !== null && item.eta !== undefined ? "about " + span(item.eta) + " left" : "";
+    parts.sub.textContent = [speed, left].filter(Boolean).join(" · ") || (item.state === "starting" ? "Getting ready to move the file" : "Measuring speed…");
+    parts.when.textContent = "Started " + clock(item.started) + " · running " + span(now - item.started);
+    parts.note.textContent = (item.messages || []).join(" · ") || (quiet ? "No change for " + span(now - item.changed) + ". It may be checking the file, or the disk is busy." : "");
+  }
+
+  function renderActive(items, now) {
+    var box = $("active");
+    var keep = {};
+    if (!items.length) {
+      cards = {};
+      box.className = "";
+      box.replaceChildren(el("div", "empty"));
+      box.firstChild.appendChild(el("strong", "", "Nothing is being moved right now"));
+      box.firstChild.appendChild(document.createTextNode("A wheel appears here the moment Radarr or Sonarr starts moving a file."));
+      return;
+    }
+    if (box.className !== "cards") { box.className = "cards"; box.replaceChildren(); }
+    items.forEach(function (item) {
+      keep[item.key] = true;
+      if (!cards[item.key]) { cards[item.key] = makeCard(item); box.appendChild(cards[item.key].card); }
+      updateCard(cards[item.key], item, now);
+    });
+    Object.keys(cards).forEach(function (key) {
+      if (!keep[key]) { cards[key].card.remove(); delete cards[key]; }
+    });
+  }
+
+  function renderList(id, rows, emptyText) {
+    var box = $(id);
+    if (!rows.length) { box.className = ""; box.replaceChildren(el("div", "empty", emptyText)); return; }
+    var top = box.scrollTop;
+    box.className = "list";
+    box.replaceChildren.apply(box, rows);
+    box.scrollTop = top;
+  }
+
+  function waitingRow(entry) {
+    var row = el("div", "row");
+    row.appendChild(el("span", "mark wait", "…"));
+    var name = el("div", "name", entry.title || entry.release);
+    name.appendChild(el("span", "why" + (entry.blocked ? " blocked" : ""), (entry.reasons || entry.messages || []).join(" · ")));
+    row.appendChild(name);
+    var right = el("div", "right", entry.app);
+    if (entry.size || entry.total) right.appendChild(el("div", "", size(entry.size || entry.total)));
+    row.appendChild(right);
+    return row;
+  }
+
+  function recentRow(entry) {
+    var row = el("div", "row");
+    row.appendChild(el("span", "mark" + (entry.ok ? "" : " bad"), entry.ok ? "✓" : "!"));
+    var name = el("div", "name", entry.title || entry.release);
+    name.appendChild(el("span", "why" + (entry.ok ? "" : " blocked"), entry.ok
+      ? size(entry.total) + " in " + span(entry.seconds) + (entry.seconds > 5 && entry.total ? " · " + (entry.total / entry.seconds / 1e6).toFixed(1) + " MB/s on average" : "")
+      : (entry.note || "Stopped") + (entry.percent ? " (at " + entry.percent + "%)" : "")));
+    row.appendChild(name);
+    var right = el("div", "right", entry.app);
+    right.appendChild(el("div", "", new Date(entry.ended * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })));
+    row.appendChild(right);
+    return row;
+  }
+
+  function render(data) {
+    $("version").textContent = "v" + data.version;
+    $("apps").replaceChildren.apply($("apps"), data.apps.map(function (app) {
+      var chip = el("span", "chip " + (app.ok ? "ok" : app.ok === false ? "bad" : ""));
+      chip.appendChild(el("i"));
+      chip.appendChild(document.createTextNode(app.ok ? app.name + (app.version ? " " + app.version : "") + " connected"
+        : app.ok === false ? app.name + ": " + app.error : app.name + ": connecting…"));
+      return chip;
+    }));
+    $("n-active").textContent = data.active.length;
+    renderActive(data.active, data.now);
+    var waiting = data.queued.concat(data.waiting);
+    $("n-waiting").textContent = waiting.length;
+    renderList("waiting", waiting.map(waitingRow), "Nothing is waiting.");
+    $("n-recent").textContent = data.recent.length;
+    renderList("recent", data.recent.map(recentRow), "Nothing has finished since Progressarr started.");
+  }
+
+  function refresh() {
+    fetch("api/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (data) {
+      lastOk = Date.now();
+      render(data);
+    }).catch(function () {});
+  }
+  function tick() {
+    var age = Math.round((Date.now() - lastOk) / 1000);
+    var ok = lastOk && age < 20;
+    $("dot").className = "dot" + (ok ? "" : " off");
+    $("live").textContent = !lastOk ? "Connecting…" : ok ? "Live · updated " + (age < 2 ? "just now" : age + " s ago") : "Lost contact with Progressarr " + span(age) + " ago";
+  }
+  function loadLog() {
+    if (!$("logbox").open) return;
+    fetch("api/log?lines=300", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (text) {
+      var box = $("log");
+      var atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+      box.textContent = text || "The log is empty so far.";
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    }).catch(function () {});
+  }
+  $("logbox").addEventListener("toggle", loadLog);
+  refresh();
+  setInterval(refresh, 4000);
+  setInterval(tick, 1000);
+  setInterval(loadLog, 15000);
+})();
+</script>
+</body>
+</html>
