@@ -42,6 +42,7 @@ main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 18px 20px 30px; 
 .apps { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); font-size: 14px; }
 .chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+.chip.ver { border-color: var(--accent); font-weight: 600; }
 .chip.ok i { background: var(--ok); } .chip.bad i { background: var(--bad); } .chip.bad { border-color: var(--bad); }
 h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
 h2 b { background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 0 9px; font-size: 13px; letter-spacing: 0; }
@@ -277,13 +278,14 @@ footer .logo { width: 22px; height: 22px; }
 
   function render(data) {
     $("version").textContent = "v" + data.version;
-    $("apps").replaceChildren.apply($("apps"), data.apps.map(function (app) {
+    var chips = [el("span", "chip ver", "Progressarr version " + data.version)];
+    $("apps").replaceChildren.apply($("apps"), chips.concat(data.apps.map(function (app) {
       var chip = el("span", "chip " + (app.ok ? "ok" : app.ok === false ? "bad" : ""));
       chip.appendChild(el("i"));
       chip.appendChild(document.createTextNode(app.ok ? app.name + (app.version ? " " + app.version : "") + " connected"
         : app.ok === false ? app.name + ": " + app.error : app.name + ": connecting…"));
       return chip;
-    }));
+    })));
     $("n-active").textContent = data.active.length;
     renderActive(data.active, data.now);
     var waiting = data.queued.concat(data.waiting);

@@ -40,6 +40,17 @@ class ClearFinishedTests(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return error.code, error.read().decode()
 
+    def get(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=5) as reply:
+            return reply.read().decode()
+
+    def test_the_version_is_in_the_status_and_shown_at_the_top_of_the_page(self):
+        from progressarr import __version__
+        self.assertEqual(json.loads(self.get("/api/status"))["version"], __version__)
+        page = self.get("/")
+        self.assertIn('"Progressarr version " + data.version', page)
+        self.assertLess(page.index('id="apps"'), page.index('id="active"'))
+
     def saved(self):
         with open(self.history, "r", encoding="utf-8") as handle:
             return json.load(handle)
