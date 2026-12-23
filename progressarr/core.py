@@ -507,6 +507,16 @@ class Tracker:
             self.log.warning("%s | STOPPED | %s | %s", item["app"], item["title"], record["note"])
         self._save_history()
 
+    def clear_recent(self):
+        """Empty the Finished list. It is Progressarr's own list: nothing is sent to the apps."""
+        with self._lock:
+            count = len(self._recent)
+            self._recent.clear()
+        if count:
+            self.log.info("Finished list cleared from the page (%d removed). The log keeps its lines.", count)
+            self._save_history()
+        return count
+
     # ----------------------------------------------------------------- output
 
     def snapshot(self):

@@ -45,6 +45,11 @@ main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 18px 20px 30px; 
 .chip.ok i { background: var(--ok); } .chip.bad i { background: var(--bad); } .chip.bad { border-color: var(--bad); }
 h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 22px 0 10px; display: flex; align-items: center; gap: 8px; }
 h2 b { background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 999px; padding: 0 9px; font-size: 13px; letter-spacing: 0; }
+.clear { margin-left: 6px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 10px; padding: 9px 18px; font: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.clear:hover { filter: brightness(1.1); }
+.clear:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
+.clear:disabled { opacity: .6; cursor: default; }
+.clear[hidden] { display: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 14px; }
 .card { display: flex; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; min-width: 0; }
 .wheel { position: relative; width: 150px; height: 150px; flex: none; }
@@ -120,7 +125,7 @@ footer .logo { width: 22px; height: 22px; }
   <div id="active"></div>
   <h2>Waiting <b id="n-waiting">0</b></h2>
   <div id="waiting"></div>
-  <h2>Finished <b id="n-recent">0</b></h2>
+  <h2>Finished <b id="n-recent">0</b> <button type="button" class="clear" id="clear" hidden title="Empties this list only. Radarr, Sonarr and your files are not touched.">Clear finished</button></h2>
   <div id="recent"></div>
   <details id="logbox"><summary>Log</summary><pre id="log">Open to load the log.</pre></details>
 </main>
@@ -285,8 +290,17 @@ footer .logo { width: 22px; height: 22px; }
     $("n-waiting").textContent = waiting.length;
     renderList("waiting", waiting.map(waitingRow), "Nothing is waiting.");
     $("n-recent").textContent = data.recent.length;
-    renderList("recent", data.recent.map(recentRow), "Nothing has finished since Progressarr started.");
+    $("clear").hidden = !data.recent.length;
+    renderList("recent", data.recent.map(recentRow), "No finished imports to show.");
   }
+
+  $("clear").addEventListener("click", function () {
+    var button = $("clear");
+    button.disabled = true;
+    fetch("api/clear-finished", { method: "POST", cache: "no-store", headers: { "X-Progressarr": "clear-finished" } })
+      .catch(function () {})
+      .then(function () { button.disabled = false; refresh(); });
+  });
 
   function refresh() {
     fetch("api/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (data) {

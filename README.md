@@ -13,7 +13,8 @@ Progressarr is a small page that shows it live:
 - a **Waiting** list of downloads that have not started importing, with the reason
   the app gives (for example "Not enough free space"). The moment one starts
   moving, it becomes a wheel
-- a **Finished** list, with how long each import took
+- a **Finished** list, with how long each import took, and a **Clear finished**
+  button to empty it
 - a **log file** with a line a minute for each import
 
 It works out the percentage by comparing the size of the file arriving in your
@@ -23,6 +24,8 @@ library folder with the size of the file in your download folder.
 
 - It **only reads**. Every request it sends to Radarr and Sonarr is a read. It
   cannot start, stop, change or delete anything.
+- **Clear finished** empties Progressarr's own list and nothing else. Radarr,
+  Sonarr and your files are not touched, and the log file keeps its lines.
 - It needs **no access to your media or download folders**. It asks Radarr and
   Sonarr for the file sizes.
 - It has no login of its own. Keep it on your home network and do not open its

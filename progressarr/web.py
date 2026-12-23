@@ -1,4 +1,7 @@
-"""The small web server: one page, and the data behind it. It only answers GET."""
+"""The small web server: one page, and the data behind it.
+
+Everything is a GET, except one POST that empties Progressarr's own Finished list.
+"""
 
 import json
 import os
@@ -60,6 +63,22 @@ def serve(tracker, port, log_file=None, poll_seconds=15):
                 self._send(404, "not found", "text/plain")
 
         do_HEAD = do_GET
+
+        def do_POST(self):
+            # The one thing the page can change: Progressarr's own Finished list.
+            try:
+                length = min(4096, max(0, int(self.headers.get("Content-Length") or 0)))
+            except ValueError:
+                length = 0
+            if length:
+                self.rfile.read(length)
+            if urlparse(self.path).path != "/api/clear-finished":
+                self._send(404, "not found", "text/plain")
+            elif self.headers.get("X-Progressarr") != "clear-finished":
+                # Another website cannot add this header, so it cannot press the button for you.
+                self._send(403, "this request must come from the Progressarr page", "text/plain")
+            else:
+                self._send(200, json.dumps({"cleared": tracker.clear_recent()}), "application/json")
 
         def log_message(self, *args):  # keep the log for imports, not page views
             pass
