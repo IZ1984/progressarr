@@ -10,7 +10,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import leftovers
+from . import due, leftovers
 from .core import ArrError
 from .settings import Settings, SettingsError
 
@@ -75,7 +75,9 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
                 data["low_gb"] = settings.low_gb
                 self._send(200, json.dumps(data), "application/json")
             elif url.path == "/api/leftovers":
-                self._leftovers()
+                self._look(leftovers.scan, "leftovers")
+            elif url.path == "/api/due":
+                self._look(due.look, "what is due to be imported")
             elif url.path == "/api/settings":
                 self._send(200, json.dumps(settings.public()), "application/json")
             elif url.path == "/api/log":
@@ -89,15 +91,15 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
             else:
                 self._send(404, "not found", "text/plain")
 
-        def _leftovers(self):
+        def _look(self, how, what):
             if not looking.acquire(blocking=False):
                 return self._send(200, json.dumps({"ok": False, "message": "Already looking. Try again in a moment."}), "application/json")
             try:
-                answer = dict(leftovers.scan(list(tracker.clients)), ok=True)
+                answer = dict(how(list(tracker.clients)), ok=True)
             except ArrError as error:
                 answer = {"ok": False, "message": str(error)}
             except Exception:
-                tracker.log.exception("could not look for leftovers")
+                tracker.log.exception("could not look for %s", what)
                 answer = {"ok": False, "message": "Something went wrong, see the log."}
             finally:
                 looking.release()

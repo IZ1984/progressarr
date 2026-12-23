@@ -142,7 +142,7 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 <header>
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><polygon class="solid" points="32,3 61,15 3,15"/><rect class="solid" x="5" y="57" width="54" height="4" rx="1"/><path d="M18 22H46L29 37H40L19 52H47" stroke-width="5.5" stroke-linejoin="miter"/></svg>
   <h1>Progress<span>arr</span></h1>
-  <nav class="tabs" aria-label="Pages"><a href="#progress" id="tab-progress" class="on">Progress</a><a href="#leftovers" id="tab-leftovers">Leftovers</a><a href="#settings" id="tab-settings">Settings</a></nav>
+  <nav class="tabs" aria-label="Pages"><a href="#progress" id="tab-progress" class="on">Progress</a><a href="#due" id="tab-due">Due in</a><a href="#leftovers" id="tab-leftovers">Leftovers</a><a href="#settings" id="tab-settings">Settings</a></nav>
   <div class="live"><i class="dot" id="dot"></i><span id="live">Connecting…</span></div>
   <div class="spacer"></div>
   <label class="theme">Theme
@@ -179,6 +179,20 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
   <h2>Finished <b id="n-recent">0</b> <button type="button" class="clear" id="clear" hidden title="Empties this list only. Radarr, Sonarr and your files are not touched.">Clear finished</button></h2>
   <div id="recent"></div>
   <details id="logbox"><summary>Log</summary><pre id="log">Open to load the log.</pre></details>
+</main>
+<main id="view-due" hidden>
+  <div class="setbar">
+    <h2>Due to be imported</h2>
+    <button type="button" class="go" id="due-look">Look now</button>
+    <span class="savenote" id="due-note" role="status"></span>
+  </div>
+  <p class="lead">Everything downloading, waiting, stuck or held, and the room it needs on each drive. Where the same film or episode is queued twice, one copy is counted. This is a list only.</p>
+  <div id="due-box" hidden>
+    <h2>Room needed</h2>
+    <div class="drives" id="due-drives"></div>
+    <h2>Coming in <b id="n-due">0</b></h2>
+    <div id="due-rows"></div>
+  </div>
 </main>
 <main id="view-leftovers" hidden>
   <div class="setbar">
@@ -699,15 +713,68 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
     }).then(function () { button.disabled = false; });
   });
 
+  // ------------------------------------------------------------ due page
+  function big(bytes) {
+    return !bytes ? "0 GB" : bytes >= 1e12 ? (bytes / 1e12).toFixed(2) + " TB" : size(bytes);
+  }
+  function dueDrive(drive) {
+    var card = el("div", "drive" + (drive.short || drive.too_big ? " low" : ""));
+    card.appendChild(el("strong", "", drive.names.join(" · ")));
+    var meter = el("div", "meter");
+    var fill = el("i");
+    var room = drive.free + drive.leaving;
+    fill.style.width = Math.max(1, Math.min(100, room ? 100 * drive.coming / room : 100)) + "%";
+    meter.appendChild(fill);
+    card.appendChild(meter);
+    card.appendChild(el("div", "", big(drive.coming) + " coming (" + drive.count + ")"));
+    card.appendChild(el("div", "", big(drive.free) + " free now"));
+    if (drive.leaving) card.appendChild(el("div", "", big(drive.leaving) + " freed as old files go"));
+    card.appendChild(el("small", "", drive.short ? "Short by " + big(drive.short)
+      : drive.too_big ? "Fits overall, but one file of " + big(drive.biggest) + " is bigger than the free space"
+      : "It all fits"));
+    return card;
+  }
+  function dueRow(entry) {
+    var row = el("div", "row");
+    row.appendChild(el("span", "mark wait", "↓"));
+    var name = el("div", "name", entry.title);
+    name.appendChild(el("span", "why", entry.state + (entry.drive ? " · to " + entry.drive : " · drive not known")
+      + (entry.old ? " · replaces " + big(entry.old) : " · new")));
+    row.appendChild(name);
+    var right = el("div", "right", entry.app);
+    right.appendChild(el("div", "", big(entry.size)));
+    row.appendChild(right);
+    return row;
+  }
+  function lookDue() {
+    var button = $("due-look");
+    if (button.disabled) return;
+    button.disabled = true;
+    say("due-note", "", "Looking… this can take a minute.");
+    fetch("api/due", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (data) {
+      $("due-box").hidden = !data.ok;
+      if (!data.ok) { say("due-note", "bad", data.message); return; }
+      say("due-note", "ok", "Checked at " + clock(data.checked) + ".");
+      $("due-drives").replaceChildren.apply($("due-drives"), data.drives.map(dueDrive));
+      $("n-due").textContent = data.rows.length + (data.total ? " · " + big(data.total) : "")
+        + (data.copies ? " · " + data.copies + " spare copies not counted" : "");
+      renderList("due-rows", data.rows.map(dueRow), "Nothing is due.");
+    }).catch(function () {
+      say("due-note", "bad", "Progressarr did not answer.");
+    }).then(function () { button.disabled = false; });
+  }
+  $("due-look").addEventListener("click", lookDue);
+
   function route() {
-    var page = location.hash === "#settings" ? "settings" : location.hash === "#leftovers" ? "leftovers" : "progress";
+    var page = location.hash === "#settings" ? "settings" : location.hash === "#leftovers" ? "leftovers" : location.hash === "#due" ? "due" : "progress";
     var on = page === "settings";
-    ["progress", "leftovers", "settings"].forEach(function (name) {
+    ["progress", "due", "leftovers", "settings"].forEach(function (name) {
       $("view-" + name).hidden = name !== page;
       $("tab-" + name).className = name === page ? "on" : "";
     });
-    document.title = page === "progress" ? "Progressarr" : (on ? "Settings" : "Leftovers") + " · Progressarr";
+    document.title = page === "progress" ? "Progressarr" : (on ? "Settings" : page === "due" ? "Due in" : "Leftovers") + " · Progressarr";
     if (on) { say("save-note", "", ""); loadSettings(); }
+    if (page === "due") lookDue();
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);

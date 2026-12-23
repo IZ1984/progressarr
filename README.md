@@ -33,6 +33,12 @@ library folder with the size of the file in your download folder.
 - It has no login of its own. Keep it on your home network and do not open its
   port to the internet.
 
+## Due in
+
+The **Due in** page lists everything downloading, waiting, stuck or held, and for each drive how
+much is coming, how much is free, and how much old files being replaced will give back. Where
+the same film or episode is queued twice, one copy is counted. It is a list only.
+
 ## Leftovers
 
 The **Leftovers** page lists files and folders still sitting in the download folder that

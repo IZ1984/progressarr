@@ -43,6 +43,8 @@ class _Records:
         self.imported = {}  # name -> when it was last imported
         self.other = {}  # name -> "failed" or "grabbed"
         self.bins = []
+        self.bins_of = {}  # app name -> its recycle bin
+        self.targets = {}  # ignored name -> {(app name, movie or series id, episode id)}
         self.downloads = []  # (client, download folder)
 
     def read(self, client):
@@ -53,6 +55,7 @@ class _Records:
         recycle = (client.get("/api/v3/config/mediamanagement") or {}).get("recycleBin") or ""
         if recycle:
             self.bins.append(recycle.rstrip("/\\"))
+            self.bins_of[client.name] = recycle.rstrip("/\\")
         unknown = "includeUnknownMovieItems" if client.kind == "radarr" else "includeUnknownSeriesItems"
         for record in client.get("/api/v3/queue", {"pageSize": 1000, unknown: "true"}).get("records") or []:
             self.busy_names.add(_plain(record.get("title")))
@@ -67,6 +70,10 @@ class _Records:
             "page": 1, "pageSize": HISTORY, "sortKey": "date", "sortDirection": "descending"})
         for record in history.get("records") or []:
             self._note(record)
+            ident = record.get("movieId") or record.get("seriesId")
+            if record.get("eventType") == "downloadIgnored" and ident:
+                self.targets.setdefault(_plain(record.get("sourceTitle")), set()).add(
+                    (client.name, ident, record.get("episodeId")))
 
     def _note(self, record):
         event = record.get("eventType")

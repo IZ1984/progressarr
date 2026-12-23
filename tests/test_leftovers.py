@@ -9,7 +9,7 @@ NOW = 1_800_000_000.0
 class Fake:
     """Answers like Radarr: a download folder, a queue and a history."""
 
-    kind = "radarr"
+    kind, name = "radarr", "Radarr"
 
     def __init__(self, names, history=(), queue=(), broken=False):
         self.names, self.history, self.queue, self.broken = names, list(history), list(queue), broken
