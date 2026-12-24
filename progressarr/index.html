@@ -73,6 +73,7 @@ h2 b { background: var(--panel2); border: 1px solid var(--border); color: var(--
 .note { font-size: 14px; color: var(--warn); margin-top: 4px; }
 .empty { background: var(--panel); border: 1px dashed var(--border); border-radius: 16px; padding: 26px; text-align: center; color: var(--muted); font-size: 17px; }
 .empty strong { display: block; color: var(--text); font-size: 20px; margin-bottom: 4px; }
+.list#moves { max-height: none; }
 .list { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; max-height: 420px; overflow-y: auto; }
 .row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--border); min-width: 0; }
 .row:last-child { border-bottom: 0; }
@@ -142,7 +143,7 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 <header>
   <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><polygon class="solid" points="32,3 61,15 3,15"/><rect class="solid" x="5" y="57" width="54" height="4" rx="1"/><path d="M18 22H46L29 37H40L19 52H47" stroke-width="5.5" stroke-linejoin="miter"/></svg>
   <h1>Progress<span>arr</span></h1>
-  <nav class="tabs" aria-label="Pages"><a href="#progress" id="tab-progress" class="on">Progress</a><a href="#due" id="tab-due">Due in</a><a href="#leftovers" id="tab-leftovers">Leftovers</a><a href="#settings" id="tab-settings">Settings</a></nav>
+  <nav class="tabs" aria-label="Pages"><a href="#progress" id="tab-progress" class="on">Progress</a><a href="#due" id="tab-due">Due in</a><a href="#moves" id="tab-moves">Moves</a><a href="#leftovers" id="tab-leftovers">Leftovers</a><a href="#settings" id="tab-settings">Settings</a></nav>
   <div class="live"><i class="dot" id="dot"></i><span id="live">Connecting…</span></div>
   <div class="spacer"></div>
   <label class="theme">Theme
@@ -193,6 +194,14 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
     <h2>Coming in <b id="n-due">0</b></h2>
     <div id="due-rows"></div>
   </div>
+</main>
+<main id="view-moves" hidden>
+  <div class="setbar">
+    <h2>Moves between drives <b id="n-moves">0</b></h2>
+    <span class="savenote" id="moves-note" role="status"></span>
+  </div>
+  <p class="lead">Every film and show Radarr or Sonarr has moved from one drive to another. The record is kept here, also after the apps have thrown their own logs away. “Clear finished” does not touch it.</p>
+  <div id="moves"></div>
 </main>
 <main id="view-leftovers" hidden>
   <div class="setbar">
@@ -765,16 +774,45 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
   }
   $("due-look").addEventListener("click", lookDue);
 
+  // ------------------------------------------------------------ moves page
+  function day(epoch) {
+    return new Date(epoch * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+  function moveRow(entry) {
+    var row = el("div", "row");
+    row.appendChild(el("span", "mark" + (entry.ok ? "" : " bad"), entry.ok ? "✓" : "!"));
+    var name = el("div", "name", entry.title);
+    name.appendChild(el("span", "why", entry.from + " → " + entry.to
+      + (entry.size ? " · " + size(entry.size) : "")
+      + (entry.ok && entry.seconds !== null ? " · took " + (entry.seconds < 60 ? "under a minute" : span(entry.seconds)) : "")));
+    if (!entry.ok) name.appendChild(el("span", "why blocked", "Did not finish. Look in " + entry.app + "'s log."));
+    row.appendChild(name);
+    var right = el("div", "right", entry.app);
+    right.appendChild(el("div", "", day(entry.ended || entry.started)));
+    row.appendChild(right);
+    return row;
+  }
+  function loadMoves() {
+    if ($("view-moves").hidden) return;
+    fetch("api/moves", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (data) {
+      $("n-moves").textContent = data.moves.length;
+      if (data.errors.length) say("moves-note", "bad", data.errors.join(" · "));
+      else say("moves-note", "ok", data.checked ? "Checked at " + clock(data.checked) + "." : "Reading the logs for the first time…");
+      renderList("moves", data.moves.map(moveRow), data.checked ? "No moves between drives yet." : "Reading the logs…");
+    }).catch(function () { say("moves-note", "bad", "Progressarr did not answer."); });
+  }
+
   function route() {
-    var page = location.hash === "#settings" ? "settings" : location.hash === "#leftovers" ? "leftovers" : location.hash === "#due" ? "due" : "progress";
+    var page = location.hash === "#settings" ? "settings" : location.hash === "#leftovers" ? "leftovers" : location.hash === "#due" ? "due" : location.hash === "#moves" ? "moves" : "progress";
     var on = page === "settings";
-    ["progress", "due", "leftovers", "settings"].forEach(function (name) {
+    ["progress", "due", "moves", "leftovers", "settings"].forEach(function (name) {
       $("view-" + name).hidden = name !== page;
       $("tab-" + name).className = name === page ? "on" : "";
     });
-    document.title = page === "progress" ? "Progressarr" : (on ? "Settings" : page === "due" ? "Due in" : "Leftovers") + " · Progressarr";
+    document.title = page === "progress" ? "Progressarr" : (on ? "Settings" : page === "due" ? "Due in" : page === "moves" ? "Moves" : "Leftovers") + " · Progressarr";
     if (on) { say("save-note", "", ""); loadSettings(); }
     if (page === "due") lookDue();
+    loadMoves();
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
@@ -783,6 +821,7 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
   setInterval(refresh, 4000);
   setInterval(tick, 1000);
   setInterval(loadLog, 15000);
+  setInterval(loadMoves, 15000);
 })();
 </script>
 </body>

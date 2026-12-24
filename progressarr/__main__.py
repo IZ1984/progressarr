@@ -11,6 +11,7 @@ import threading
 
 from . import __version__
 from .core import Tracker
+from .moves import MoveRecord
 from .notify import sender
 from .settings import Settings
 from .web import serve
@@ -53,6 +54,7 @@ def main():
 
     tracker = Tracker(clients, config_dir=config_dir, notify=sender(settings))
     stop, wake = threading.Event(), threading.Event()
+    moves = MoveRecord(config_dir)
 
     def loop():
         while not stop.is_set():
@@ -60,8 +62,15 @@ def main():
             wake.wait(settings.poll_seconds)  # a save on the Settings page ends the wait early
             wake.clear()
 
+    def record():
+        # On its own thread: the first read of a long log takes a while.
+        while not stop.is_set():
+            moves.update(tracker.clients)
+            stop.wait(60)
+
     threading.Thread(target=loop, name="poll", daemon=True).start()
-    server = serve(tracker, port, log_file, settings=settings, on_change=wake.set)
+    threading.Thread(target=record, name="moves", daemon=True).start()
+    server = serve(tracker, port, log_file, settings=settings, on_change=wake.set, moves=moves)
     for name in ("SIGTERM", "SIGINT"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: threading.Thread(target=server.shutdown).start())

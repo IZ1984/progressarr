@@ -35,7 +35,7 @@ BODY_LIMIT = 16384
 SETTINGS_POSTS = ("/api/settings", "/api/settings/test", "/api/settings/reset", "/api/settings/notify-test")
 
 
-def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_change=None):
+def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_change=None, moves=None):
     """Start the page. `settings` is what the Settings page reads and saves; `on_change`
     is called after a save so the next poll can start at once."""
     if settings is None:
@@ -73,6 +73,9 @@ def serve(tracker, port, log_file=None, poll_seconds=15, settings=None, on_chang
                 data = tracker.snapshot()
                 data["poll_seconds"] = settings.poll_seconds
                 data["low_gb"] = settings.low_gb
+                self._send(200, json.dumps(data), "application/json")
+            elif url.path == "/api/moves":
+                data = moves.public() if moves else {"ok": True, "moves": [], "checked": None, "errors": []}
                 self._send(200, json.dumps(data), "application/json")
             elif url.path == "/api/leftovers":
                 self._look(leftovers.scan, "leftovers")

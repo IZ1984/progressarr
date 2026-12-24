@@ -39,6 +39,15 @@ The **Due in** page lists everything downloading, waiting, stuck or held, and fo
 much is coming, how much is free, and how much old files being replaced will give back. Where
 the same film or episode is queued twice, one copy is counted. It is a list only.
 
+## Moves
+
+The **Moves** page is a kept record of every film and show that Radarr or Sonarr has moved from
+one drive (library folder) to another: from where, to where, when, how long it took and how big it
+is. The apps have no history of this, only a log they empty after a few days, so Progressarr reads
+the move lines from that log and saves them in `moves.json` in its settings folder. That also picks
+up moves made while Progressarr was off, and those still in the log from before you installed it.
+Renames within one folder are left out, and so are files you move yourself outside the apps.
+
 ## Leftovers
 
 The **Leftovers** page lists files and folders still sitting in the download folder that
