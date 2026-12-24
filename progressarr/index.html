@@ -78,6 +78,8 @@ h2 b { background: var(--panel2); border: 1px solid var(--border); color: var(--
 .row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--border); min-width: 0; }
 .row:last-child { border-bottom: 0; }
 .row .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+.todrive { flex: none; min-width: 108px; text-align: center; padding: 5px 10px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.todrive.unknown { background: var(--track); color: var(--muted); }
 .row .why { display: block; color: var(--muted); font-size: 13.5px; }
 .row .why.blocked { color: var(--warn); }
 .row .right { flex: none; text-align: right; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
@@ -745,9 +747,11 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
   }
   function dueRow(entry) {
     var row = el("div", "row");
-    row.appendChild(el("span", "mark wait", "↓"));
+    var to = el("span", "todrive" + (entry.drive ? "" : " unknown"), entry.drive ? "→ " + entry.drive : "drive ?");
+    to.title = entry.drive ? "Heading to " + entry.drive : "Drive not known";
+    row.appendChild(to);
     var name = el("div", "name", entry.title);
-    name.appendChild(el("span", "why", entry.state + (entry.drive ? " · to " + entry.drive : " · drive not known")
+    name.appendChild(el("span", "why", entry.state
       + (entry.old ? " · replaces " + big(entry.old) : " · new")));
     row.appendChild(name);
     var right = el("div", "right", entry.app);
