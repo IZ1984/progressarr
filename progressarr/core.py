@@ -30,6 +30,17 @@ PARTIAL = ".partial~"  # suffix some versions give a file while it is being copi
 RECENT_SECONDS = 120  # a library file changed this recently may be the one arriving
 SPEED_WINDOW = 180  # seconds of history used for the speed and time-left figures
 WAITING_STATES = ("importPending", "importBlocked", "failedPending")
+GENERIC = re.compile(r"^(Failed to import (episode|movie)|Import failed.*)$", re.I)  # says nothing about why
+# what the apps write in their log, and what it means
+PLAIN_REASONS = (
+    ("read-only file system", "%s is read-only, so nothing can be written to it. Check that drive on the machine that holds it."),
+    ("no space left", "%s is full."),
+    ("not enough free space", "%s does not have enough free space."),
+    ("could not find a part of the path", "The folder on %s could not be found or made."),
+    ("access to the path", "No permission to write to %s."),
+    ("permission denied", "No permission to write to %s."),
+    ("input/output error", "%s gave a read or write error. Check that drive."),
+)
 # Moving a movie or series to another folder or drive: command name -> where its list is
 MOVE_COMMANDS = {"MoveMovie": None, "MoveSeries": None, "BulkMoveMovie": "movies", "BulkMoveSeries": "series"}
 MOVING_MESSAGE = re.compile(r"from '(.+)' to '(.+)'(?: \((\d+)/(\d+)\))?$")
@@ -165,6 +176,8 @@ class Tracker:
         self._drives = {}  # app name -> (when read, list of drives)
         self._bins = {}  # app name -> (when read, recycle bin folder)
         self._told = {}  # app name -> blocked downloads already seen
+        self._logs = {}  # app name -> (when read, "Couldn't import" lines)
+        self._reasons = {}  # (app name, download) -> why its import failed
         self.clock = clock
         self.log_every = log_every
         self.log = logging.getLogger("progressarr")
@@ -216,7 +229,7 @@ class Tracker:
                 # What was being followed belonged to the old address. Drop it quietly:
                 # it did not finish, and it did not fail.
                 self._waiting.pop(name, None)
-                for store in (self._drives, self._bins, self._told):
+                for store in (self._drives, self._bins, self._told, self._logs):
                     store.pop(name, None)
                 for key in [k for k in self._items if k.startswith(name + ":")]:
                     del self._items[key]
@@ -254,7 +267,8 @@ class Tracker:
         now = self.clock()
         commands = client.get("/api/v3/command")
         unknown = "includeUnknownMovieItems" if client.kind == "radarr" else "includeUnknownSeriesItems"
-        queue = client.get("/api/v3/queue", {"pageSize": 1000, unknown: "true"}).get("records") or []
+        wanted = "includeMovie" if client.kind == "radarr" else "includeSeries"
+        queue = client.get("/api/v3/queue", {"pageSize": 1000, unknown: "true", wanted: "true"}).get("records") or []
         if client.version is None:
             try:
                 client.version = client.get("/api/v3/system/status").get("version")
@@ -288,8 +302,11 @@ class Tracker:
                 item = self._item(key, client, now)
                 item["release"] = _paths(entry.get("path") or "").basename(entry.get("path") or "")
                 if status == "queued" or index + 1 > current:
-                    self._describe(client, item, entry)
-                    self._set(item, state="waiting", messages=["Queued in %s" % client.name])
+                    folders, _ = self._describe(client, item, entry)
+                    folder = folders[0] if folders else ""
+                    drive = self._drive_of(client, folder)
+                    self._set(item, state="waiting", messages=["Queued in %s" % client.name],
+                              to=folder, drive=drive["name"] if drive else "")
                     continue
                 item["started"] = parse_time(command.get("started")) or item["started"]
                 self._measure(client, item, entry, server_now, now, source_file=entry.get("path"))
@@ -300,6 +317,7 @@ class Tracker:
             download = record.get("downloadId") or "queue-%s" % record.get("id")
             groups.setdefault(download, []).append(record)
         waiting = []
+        failures = None  # what the app's log says went wrong, read once and only if needed
         for download, records in groups.items():
             if download in busy:
                 continue
@@ -328,9 +346,18 @@ class Tracker:
                             if message not in reasons:
                                 reasons.append(message)
                 fix = self._space_fix(client, first, reasons, sum(int(r.get("size") or 0) for r in records[:1]))
+                folder = self._library_folder(client, first)
+                drive = self._drive_of(client, folder)
+                if failures is None:
+                    failures = self._failures(client)
+                why = self._why(client, download, first.get("outputPath"), failures, drive)
+                if why:
+                    reasons = [why] + [r for r in reasons if not GENERIC.match(r)]
                 waiting.append(
                     {
                         "fix": fix,
+                        "to": folder,
+                        "drive": drive["name"] if drive else "",
                         "key": prefix + "q:" + download,
                         "app": client.name,
                         "kind": client.kind,
@@ -508,13 +535,7 @@ class Tracker:
         """For "not enough free space": which drive, and how much to clear."""
         if not any("free space" in reason.lower() for reason in reasons):
             return ""
-        kind, ident = ("movie", record.get("movieId")) if client.kind == "radarr" else ("series", record.get("seriesId"))
-        folder = (self._cached(client, kind, ident) or {}).get("path") or ""
-        best = None
-        for drive in self._drives.get(client.name, (0, []))[1]:
-            if folder.startswith(drive["path"] + "/") or folder.startswith(drive["path"] + "\\"):
-                if best is None or len(drive["path"]) > len(best["path"]):
-                    best = drive
+        best = self._drive_of(client, self._library_folder(client, record))
         if not best:
             return ""
         short = size + 100_000_000 - best["free"]  # the apps keep 100 MB spare by default
@@ -522,6 +543,53 @@ class Tracker:
         if short > 0:
             return text + " Clear at least %s on it." % _size(short)
         return text + " There is room now: try the import again."
+
+    # ------------------------------------------------------ why and where
+
+    def _library_folder(self, client, record):
+        """The folder this download is meant to end up in."""
+        kind = "movie" if client.kind == "radarr" else "series"
+        title = record.get(kind) or self._cached(client, kind, record.get(kind + "Id"))
+        return (title or {}).get("path") or ""
+
+    def _drive_of(self, client, folder):
+        best = None
+        for drive in self._drives.get(client.name, (0, []))[1]:
+            if folder.startswith(drive["path"] + "/") or folder.startswith(drive["path"] + "\\"):
+                if best is None or len(drive["path"]) > len(best["path"]):
+                    best = drive
+        return best
+
+    def _failures(self, client):
+        """The app's newest "Couldn't import" log lines. The queue only says that it failed."""
+        now = self.clock()
+        if client.name not in self._logs or now - self._logs[client.name][0] >= 60:
+            try:
+                records = client.get("/api/v3/log", {"page": 1, "pageSize": 1000, "level": "warn",
+                                                     "sortKey": "time", "sortDirection": "descending"}).get("records")
+            except (ArrError, AttributeError):
+                records = []
+            lines = [r.get("message") or "" for r in records or []]
+            self._logs[client.name] = (now, [m for m in lines if m.startswith("Couldn't import ")])
+        return self._logs[client.name][1]
+
+    def _why(self, client, download, source, failures, drive):
+        """The real reason an import failed, in plain words, or "" if the log does not say."""
+        source = (source or "").rstrip("/\\")
+        key = (client.name, download)
+        if source:
+            for line in failures:  # newest first
+                at = line.find(source)
+                if at < 0:
+                    continue
+                rest = line[at + len(source):]
+                if rest and rest[0] not in "/\\:":
+                    continue  # another download whose name only starts the same way
+                reason = rest.partition(": ")[2]
+                if reason:
+                    self._reasons[key] = _plain_reason(reason, drive["name"] if drive else "")
+                    break
+        return self._reasons.get(key, "")  # remembered after the line has scrolled away
 
     def _tell_blocked(self, client, waiting):
         blocked = {w["key"]: w for w in waiting if w["blocked"]}
@@ -886,6 +954,15 @@ def _folder_name(path):
     """The name of the folder a title sits in (usually the drive's root folder)."""
     tools = _paths(path)
     return tools.basename(tools.dirname(path.rstrip("/\\"))) or path
+
+
+def _plain_reason(reason, drive):
+    name = "Drive " + drive if drive else "The drive"
+    for words, plain in PLAIN_REASONS:
+        if words in reason.lower():
+            text = plain % (name if plain.startswith("%s") else name[0].lower() + name[1:])
+            return text
+    return reason if len(reason) <= 200 else reason[:197] + "..."
 
 
 def _size(value):

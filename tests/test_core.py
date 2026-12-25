@@ -199,6 +199,21 @@ class QueueTests(unittest.TestCase):
         self.arr.queue = []
         self.assertTrue(self.step([], [])["recent"][0]["ok"])
 
+    def test_a_failed_import_says_why_and_where(self):
+        record = self.record(1, "importBlocked", ["Failed to import episode"])
+        record.update(outputPath="/downloads/Show.S05E01/", series={"path": "/tv1/Show"})
+        self.arr.queue = [record]
+        self.arr.things["/api/v3/rootfolder"] = [{"path": "/tv1"}]
+        self.arr.things["/api/v3/diskspace"] = [{"path": "/tv1", "freeSpace": GB, "totalSpace": 9 * GB}]
+        self.arr.things["/api/v3/log"] = {"records": [
+            {"message": "Couldn't import episode /downloads/Show.S05E01.Other/a.mkv: Permission denied"},
+            {"message": "Couldn't import episode /downloads/Show.S05E01/a.mkv: Read-only file system : '/tv1/Show/a.mkv'"},
+        ]}
+        waiting = self.step([], [])["waiting"][0]
+        self.assertEqual((waiting["to"], waiting["drive"]), ("/tv1/Show", "tv1"))
+        self.assertEqual(len(waiting["reasons"]), 1)
+        self.assertIn("Drive tv1 is read-only", waiting["reasons"][0])
+
     def test_waiting_items_show_the_reason_then_become_a_wheel(self):
         self.arr.queue = [self.record(1, "importPending", ["Not enough free space"])]
         data = self.step([("e01.mkv", 4 * GB)], [])

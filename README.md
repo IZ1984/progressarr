@@ -10,7 +10,7 @@ Progressarr is a small page that shows it live:
 
 - a **percentage wheel** for every film or episode being moved right now, with the
   size moved, the speed and the time left
-- a **Waiting** list of downloads that have not started importing, with the reason
+- a **Waiting** list of downloads that have not started importing, with the reason it was not imported and the drive and folder it was going to (the reason is read from the app's log)
   the app gives (for example "Not enough free space"). The moment one starts
   moving, it becomes a wheel
 - a **Finished** list, with how long each import took, and a **Clear finished**

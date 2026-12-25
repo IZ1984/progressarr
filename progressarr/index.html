@@ -438,9 +438,11 @@ dl.facts dd { margin: 0; overflow-wrap: anywhere; }
 
   function waitingRow(entry) {
     var row = el("div", "row");
-    row.appendChild(el("span", "mark wait", "…"));
+    if (entry.to) row.appendChild(el("span", "todrive" + (entry.drive ? "" : " unknown"), entry.drive ? "→ " + entry.drive : "drive ?"));
+    else row.appendChild(el("span", "mark wait", "…"));
     var name = el("div", "name", entry.title || entry.release);
     name.appendChild(el("span", "why" + (entry.blocked ? " blocked" : ""), (entry.reasons || entry.messages || []).join(" · ")));
+    if (entry.to) name.appendChild(el("span", "why", "To " + entry.to));
     if (entry.fix) name.appendChild(el("span", "fix", entry.fix));
     row.appendChild(name);
     var right = el("div", "right", entry.app);
